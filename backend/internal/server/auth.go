@@ -1,0 +1,275 @@
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/mail"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/ghandeparsi/api/internal/store"
+	"golang.org/x/crypto/bcrypt"
+	"golang.org/x/oauth2"
+)
+
+const (
+	sessionCookie = "gp_session"
+	oauthCookie   = "gp_oauth"
+	sessionTTL    = 30 * 24 * time.Hour
+	bcryptCost    = 12
+)
+
+// Used so that a login for an unknown email costs the same as a real one.
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("ghande-parsi-timing-guard"), bcryptCost)
+
+func randomToken(n int) string {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+func hashToken(t string) []byte {
+	h := sha256.Sum256([]byte(t))
+	return h[:]
+}
+
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID int64) error {
+	token := randomToken(32)
+	exp := time.Now().Add(sessionTTL)
+	if err := s.st.CreateSession(r.Context(), hashToken(token), userID, exp); err != nil {
+		return err
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: sessionCookie, Value: token, Path: "/", Expires: exp,
+		HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode,
+	})
+	return nil
+}
+
+func (s *Server) clearCookie(w http.ResponseWriter, name, path string) {
+	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: path, MaxAge: -1, HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
+}
+
+type meResponse struct {
+	User *store.User `json:"user"`
+}
+
+func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, meResponse{User: currentUser(r)})
+}
+
+func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, map[string]bool{"google": s.cfg.Google != nil, "password": true})
+}
+
+type credentials struct {
+	Email       string `json:"email"`
+	Password    string `json:"password"`
+	DisplayName string `json:"displayName"`
+}
+
+func normalizeEmail(e string) (string, bool) {
+	e = strings.TrimSpace(e)
+	addr, err := mail.ParseAddress(e)
+	if err != nil || addr.Address != e || len(e) > 254 {
+		return "", false
+	}
+	return strings.ToLower(e), true
+}
+
+func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
+	var c credentials
+	if !readJSON(w, r, &c) {
+		return
+	}
+	email, ok := normalizeEmail(c.Email)
+	if !ok {
+		writeErr(w, 400, "ایمیل معتبر نیست")
+		return
+	}
+	if len(c.Password) < 8 || len(c.Password) > 72 {
+		writeErr(w, 400, "رمز عبور باید بین ۸ تا ۷۲ نویسه باشد")
+		return
+	}
+	name := cleanText(c.DisplayName)
+	if n := utf8.RuneCountInString(name); n < 2 || n > 40 {
+		writeErr(w, 400, "نام نمایشی باید بین ۲ تا ۴۰ نویسه باشد")
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(c.Password), bcryptCost)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	h := string(hash)
+	u, err := s.st.CreateUser(r.Context(), email, name, &h, nil, false, "")
+	if errors.Is(err, store.ErrDuplicate) {
+		writeErr(w, 409, "با این ایمیل قبلاً حساب ساخته شده است")
+		return
+	}
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if err := s.startSession(w, r, u.ID); err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 201, meResponse{User: u})
+}
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	var c credentials
+	if !readJSON(w, r, &c) {
+		return
+	}
+	email, _ := normalizeEmail(c.Email)
+	u, err := s.st.UserByEmail(r.Context(), email)
+	if err != nil && !isNotFound(err) {
+		s.internal(w, err)
+		return
+	}
+	hash := dummyHash
+	if u != nil && u.PasswordHash != nil {
+		hash = []byte(*u.PasswordHash)
+	}
+	pwOK := bcrypt.CompareHashAndPassword(hash, []byte(c.Password)) == nil
+	if u == nil || u.PasswordHash == nil || !pwOK {
+		writeErr(w, 401, "ایمیل یا رمز عبور اشتباه است")
+		return
+	}
+	if err := s.startSession(w, r, u.ID); err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 200, meResponse{User: u})
+}
+
+func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		s.st.DeleteSession(r.Context(), hashToken(c.Value))
+	}
+	s.clearCookie(w, sessionCookie, "/")
+	w.WriteHeader(204)
+}
+
+// ---- Google OAuth (authorization code + PKCE + state) ----
+
+func (s *Server) handleGoogleStart(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Google == nil {
+		writeErr(w, 404, "ورود با گوگل فعال نیست")
+		return
+	}
+	state := randomToken(24)
+	verifier := oauth2.GenerateVerifier()
+	http.SetCookie(w, &http.Cookie{
+		Name: oauthCookie, Value: state + "." + verifier, Path: "/api/auth/google", MaxAge: 600,
+		HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode,
+	})
+	url := s.cfg.Google.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("prompt", "select_account"))
+	http.Redirect(w, r, url, http.StatusFound)
+}
+
+type googleUser struct {
+	Sub           string `json:"sub"`
+	Email         string `json:"email"`
+	EmailVerified bool   `json:"email_verified"`
+	Name          string `json:"name"`
+	Picture       string `json:"picture"`
+}
+
+func (s *Server) handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
+	fail := func(reason string) {
+		http.Redirect(w, r, s.cfg.AppOrigin+"/login?error="+reason, http.StatusFound)
+	}
+	if s.cfg.Google == nil {
+		fail("google_disabled")
+		return
+	}
+	c, err := r.Cookie(oauthCookie)
+	s.clearCookie(w, oauthCookie, "/api/auth/google")
+	if err != nil {
+		fail("state")
+		return
+	}
+	state, verifier, ok := strings.Cut(c.Value, ".")
+	if !ok || subtle.ConstantTimeCompare([]byte(state), []byte(r.URL.Query().Get("state"))) != 1 {
+		fail("state")
+		return
+	}
+	if r.URL.Query().Get("error") != "" {
+		fail("denied")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	tok, err := s.cfg.Google.Exchange(ctx, r.URL.Query().Get("code"), oauth2.VerifierOption(verifier))
+	if err != nil {
+		fail("exchange")
+		return
+	}
+	gu, err := fetchGoogleUser(ctx, s.cfg.Google.Client(ctx, tok))
+	if err != nil || gu.Sub == "" || !gu.EmailVerified {
+		fail("profile")
+		return
+	}
+	u, err := s.findOrCreateGoogleUser(ctx, gu)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	if err := s.startSession(w, r, u.ID); err != nil {
+		s.internal(w, err)
+		return
+	}
+	http.Redirect(w, r, s.cfg.AppOrigin+"/", http.StatusFound)
+}
+
+func fetchGoogleUser(ctx context.Context, client *http.Client) (*googleUser, error) {
+	req, _ := http.NewRequestWithContext(ctx, "GET", "https://openidconnect.googleapis.com/v1/userinfo", nil)
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != 200 {
+		return nil, fmt.Errorf("userinfo status %d", res.StatusCode)
+	}
+	var gu googleUser
+	err = json.NewDecoder(io.LimitReader(res.Body, 64<<10)).Decode(&gu)
+	return &gu, err
+}
+
+func (s *Server) findOrCreateGoogleUser(ctx context.Context, gu *googleUser) (*store.User, error) {
+	if u, err := s.st.UserByGoogleSub(ctx, gu.Sub); err == nil {
+		return u, nil
+	} else if !isNotFound(err) {
+		return nil, err
+	}
+	email := strings.ToLower(gu.Email)
+	if u, err := s.st.UserByEmail(ctx, email); err == nil {
+		return s.st.LinkGoogle(ctx, u, gu.Sub, gu.Picture)
+	} else if !isNotFound(err) {
+		return nil, err
+	}
+	name := cleanText(gu.Name)
+	if utf8.RuneCountInString(name) < 2 {
+		name = strings.SplitN(email, "@", 2)[0]
+	}
+	if utf8.RuneCountInString(name) > 40 {
+		name = string([]rune(name)[:40])
+	}
+	sub := gu.Sub
+	return s.st.CreateUser(ctx, email, name, nil, &sub, true, gu.Picture)
+}

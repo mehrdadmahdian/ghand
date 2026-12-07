@@ -1,0 +1,241 @@
+package store
+
+import (
+	"context"
+	"time"
+)
+
+type Author struct {
+	Username    string `json:"username"`
+	DisplayName string `json:"displayName"`
+	AvatarURL   string `json:"avatarUrl"`
+}
+
+type Suggestion struct {
+	ID         int64     `json:"id"`
+	WordID     int64     `json:"wordId"`
+	Text       string    `json:"text"`
+	Note       string    `json:"note"`
+	IsOfficial bool      `json:"isOfficial"`
+	Author     *Author   `json:"author"`
+	Score      int       `json:"score"`
+	Up         int       `json:"up"`
+	Down       int       `json:"down"`
+	MyVote     int       `json:"myVote"`
+	CreatedAt  time.Time `json:"createdAt"`
+	// Set only in profile listings.
+	WordTerm string `json:"wordTerm,omitempty"`
+}
+
+// TopAlt is the currently leading alternative shown on feed cards.
+type TopAlt struct {
+	Text  string `json:"text"`
+	Score int    `json:"score"`
+}
+
+type Word struct {
+	ID              int64        `json:"id"`
+	Term            string       `json:"term"`
+	Context         string       `json:"context"`
+	Author          *Author      `json:"author"`
+	CreatedAt       time.Time    `json:"createdAt"`
+	SuggestionCount int          `json:"suggestionCount"`
+	VoteCount       int          `json:"voteCount"`
+	Top             *TopAlt      `json:"top"`
+	Suggestions     []Suggestion `json:"suggestions,omitempty"`
+}
+
+func author(username, name, avatar *string) *Author {
+	if username == nil {
+		return nil
+	}
+	return &Author{Username: *username, DisplayName: deref(name), AvatarURL: deref(avatar)}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+type ListOpts struct {
+	Sort      string // "top" | "new" | "open"
+	Query     string
+	Limit     int
+	Offset    int
+	CreatedBy int64
+}
+
+const wordSelect = `
+SELECT w.id, w.term, w.context, w.created_at,
+       u.username, u.display_name, u.avatar_url,
+       (SELECT count(*) FROM suggestions s WHERE s.word_id = w.id) AS sugg_count,
+       (SELECT count(*) FROM votes v JOIN suggestions s ON s.id = v.suggestion_id WHERE s.word_id = w.id) AS vote_count,
+       top.text, top.score
+FROM words w
+LEFT JOIN users u ON u.id = w.created_by
+LEFT JOIN LATERAL (
+    SELECT s.text, COALESCE(SUM(v.value), 0)::int AS score
+    FROM suggestions s LEFT JOIN votes v ON v.suggestion_id = s.id
+    WHERE s.word_id = w.id
+    GROUP BY s.id
+    ORDER BY score DESC, s.is_official DESC, s.created_at ASC
+    LIMIT 1
+) top ON TRUE
+`
+
+func (s *Store) ListWords(ctx context.Context, o ListOpts) ([]Word, error) {
+	order := "w.created_at DESC"
+	switch o.Sort {
+	case "top":
+		order = "vote_count DESC, w.created_at DESC"
+	case "open":
+		// Referendums that still need voices: few votes first.
+		order = "vote_count ASC, w.created_at DESC"
+	}
+	q := wordSelect + `
+WHERE ($1 = '' OR w.term ILIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id AND s.text ILIKE '%' || $1 || '%'))
+  AND ($2 = 0 OR w.created_by = $2)
+ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
+	rows, err := s.DB.Query(ctx, q, o.Query, o.CreatedBy, o.Limit, o.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Word{}
+	for rows.Next() {
+		var w Word
+		var un, dn, av, topText *string
+		var topScore *int
+		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore); err != nil {
+			return nil, err
+		}
+		w.Author = author(un, dn, av)
+		if topText != nil {
+			w.Top = &TopAlt{Text: *topText, Score: *topScore}
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) GetWord(ctx context.Context, id, viewerID int64) (*Word, error) {
+	var w Word
+	var un, dn, av, topText *string
+	var topScore *int
+	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore)
+	if err != nil {
+		return nil, notFound(err)
+	}
+	w.Author = author(un, dn, av)
+	if topText != nil {
+		w.Top = &TopAlt{Text: *topText, Score: *topScore}
+	}
+	w.Suggestions, err = s.suggestions(ctx, `s.word_id = $1`, id, viewerID)
+	return &w, err
+}
+
+func (s *Store) suggestions(ctx context.Context, where string, arg, viewerID int64) ([]Suggestion, error) {
+	rows, err := s.DB.Query(ctx, `
+SELECT s.id, s.word_id, w.term, s.text, s.note, s.is_official, s.created_at,
+       u.username, u.display_name, u.avatar_url,
+       COALESCE(SUM(v.value), 0)::int,
+       COUNT(v.*) FILTER (WHERE v.value = 1)::int,
+       COUNT(v.*) FILTER (WHERE v.value = -1)::int,
+       COALESCE((SELECT value FROM votes mv WHERE mv.suggestion_id = s.id AND mv.user_id = $2), 0)::int
+FROM suggestions s
+JOIN words w ON w.id = s.word_id
+LEFT JOIN users u ON u.id = s.created_by
+LEFT JOIN votes v ON v.suggestion_id = s.id
+WHERE `+where+`
+GROUP BY s.id, w.term, u.id
+ORDER BY 11 DESC, s.is_official DESC, s.created_at ASC
+LIMIT 200`, arg, viewerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Suggestion{}
+	for rows.Next() {
+		var sg Suggestion
+		var un, dn, av *string
+		if err := rows.Scan(&sg.ID, &sg.WordID, &sg.WordTerm, &sg.Text, &sg.Note, &sg.IsOfficial, &sg.CreatedAt, &un, &dn, &av, &sg.Score, &sg.Up, &sg.Down, &sg.MyVote); err != nil {
+			return nil, err
+		}
+		sg.Author = author(un, dn, av)
+		out = append(out, sg)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) SuggestionsByUser(ctx context.Context, userID, viewerID int64) ([]Suggestion, error) {
+	return s.suggestions(ctx, `s.created_by = $1`, userID, viewerID)
+}
+
+// CreateWord opens a referendum, optionally with the author's first alternatives.
+func (s *Store) CreateWord(ctx context.Context, userID int64, term, context string, alts []string) (int64, error) {
+	tx, err := s.DB.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+	var id int64
+	err = tx.QueryRow(ctx, `INSERT INTO words (term, context, created_by) VALUES ($1,$2,$3) RETURNING id`, term, context, userID).Scan(&id)
+	if isUnique(err) {
+		var existing int64
+		s.DB.QueryRow(ctx, `SELECT id FROM words WHERE lower(term)=lower($1)`, term).Scan(&existing)
+		return existing, ErrDuplicate
+	}
+	if err != nil {
+		return 0, err
+	}
+	for _, a := range alts {
+		if _, err := tx.Exec(ctx, `INSERT INTO suggestions (word_id, text, created_by) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, id, a, userID); err != nil {
+			return 0, err
+		}
+	}
+	return id, tx.Commit(ctx)
+}
+
+func (s *Store) CreateSuggestion(ctx context.Context, userID, wordID int64, text, note string) (int64, error) {
+	var id int64
+	err := s.DB.QueryRow(ctx, `INSERT INTO suggestions (word_id, text, note, created_by)
+		SELECT $1,$2,$3,$4 WHERE EXISTS (SELECT 1 FROM words WHERE id=$1) RETURNING id`, wordID, text, note, userID).Scan(&id)
+	if isUnique(err) {
+		return 0, ErrDuplicate
+	}
+	return id, notFound(err)
+}
+
+// Vote sets the viewer's vote on a suggestion: 1, -1, or 0 to clear it.
+func (s *Store) Vote(ctx context.Context, userID, suggestionID int64, value int) error {
+	var exists bool
+	if err := s.DB.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM suggestions WHERE id=$1)`, suggestionID).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return ErrNotFound
+	}
+	if value == 0 {
+		_, err := s.DB.Exec(ctx, `DELETE FROM votes WHERE suggestion_id=$1 AND user_id=$2`, suggestionID, userID)
+		return err
+	}
+	_, err := s.DB.Exec(ctx, `INSERT INTO votes (suggestion_id, user_id, value) VALUES ($1,$2,$3)
+		ON CONFLICT (suggestion_id, user_id) DO UPDATE SET value=EXCLUDED.value, created_at=now()`, suggestionID, userID, value)
+	return err
+}
+
+type Stats struct {
+	Words       int `json:"words"`
+	Suggestions int `json:"suggestions"`
+	Votes       int `json:"votes"`
+	People      int `json:"people"`
+}
+
+func (s *Store) Stats(ctx context.Context) (Stats, error) {
+	var st Stats
+	err := s.DB.QueryRow(ctx, `SELECT (SELECT count(*) FROM words), (SELECT count(*) FROM suggestions), (SELECT count(*) FROM votes), (SELECT count(*) FROM users)`).
+		Scan(&st.Words, &st.Suggestions, &st.Votes, &st.People)
+	return st, err
+}

@@ -1,0 +1,274 @@
+package server
+
+import (
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/ghandeparsi/api/internal/store"
+)
+
+// cleanText trims, collapses whitespace, drops control characters and
+// normalizes Arabic yeh/kaf to their Persian forms so «كامنت» == «کامنت».
+func cleanText(s string) string {
+	r := strings.NewReplacer("ي", "ی", "ك", "ک", "ى", "ی", "ـ", "")
+	s = r.Replace(s)
+	var b strings.Builder
+	space := false
+	for _, ch := range s {
+		if ch == '‌' { // keep ZWNJ (نیم‌فاصله)
+			b.WriteRune(ch)
+			space = false
+			continue
+		}
+		if unicode.IsSpace(ch) {
+			space = true
+			continue
+		}
+		if unicode.IsControl(ch) || unicode.Is(unicode.Cf, ch) {
+			continue
+		}
+		if space && b.Len() > 0 {
+			b.WriteByte(' ')
+		}
+		space = false
+		b.WriteRune(ch)
+	}
+	return b.String()
+}
+
+// cleanParagraph is like cleanText but keeps line breaks.
+func cleanParagraph(s string) string {
+	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	out := make([]string, 0, len(lines))
+	for _, l := range lines {
+		out = append(out, cleanText(l))
+	}
+	return strings.TrimSpace(strings.Join(out, "\n"))
+}
+
+func runeLen(s string) int { return utf8.RuneCountInString(s) }
+
+func pathID(r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	return id, err == nil && id > 0
+}
+
+func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
+	st, err := s.st.Stats(r.Context())
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 200, st)
+}
+
+func (s *Server) handleListWords(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	if limit <= 0 || limit > 50 {
+		limit = 20
+	}
+	offset, _ := strconv.Atoi(q.Get("offset"))
+	if offset < 0 || offset > 10000 {
+		offset = 0
+	}
+	sort := q.Get("sort")
+	query := cleanText(q.Get("q"))
+	if runeLen(query) > 60 {
+		query = string([]rune(query)[:60])
+	}
+	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: sort, Query: query, Limit: limit, Offset: offset})
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"words": words})
+}
+
+func (s *Server) handleGetWord(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	word, err := s.st.GetWord(r.Context(), id, viewerID(r))
+	if isNotFound(err) {
+		writeErr(w, 404, "این واژه پیدا نشد")
+		return
+	}
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 200, word)
+}
+
+type createWordReq struct {
+	Term        string   `json:"term"`
+	Context     string   `json:"context"`
+	Suggestions []string `json:"suggestions"`
+}
+
+func (s *Server) handleCreateWord(w http.ResponseWriter, r *http.Request) {
+	var req createWordReq
+	if !readJSON(w, r, &req) {
+		return
+	}
+	term := cleanText(req.Term)
+	ctxText := cleanParagraph(req.Context)
+	if n := runeLen(term); n < 1 || n > 60 {
+		writeErr(w, 400, "واژه باید بین ۱ تا ۶۰ نویسه باشد")
+		return
+	}
+	if runeLen(ctxText) > 500 {
+		writeErr(w, 400, "توضیح حداکثر ۵۰۰ نویسه است")
+		return
+	}
+	if len(req.Suggestions) > 3 {
+		writeErr(w, 400, "حداکثر سه پیشنهاد اولیه")
+		return
+	}
+	var alts []string
+	for _, a := range req.Suggestions {
+		a = cleanText(a)
+		if a == "" {
+			continue
+		}
+		if runeLen(a) > 60 {
+			writeErr(w, 400, "هر پیشنهاد حداکثر ۶۰ نویسه است")
+			return
+		}
+		alts = append(alts, a)
+	}
+	id, err := s.st.CreateWord(r.Context(), currentUser(r).ID, term, ctxText, alts)
+	if errors.Is(err, store.ErrDuplicate) {
+		writeJSON(w, 409, map[string]any{"error": "این واژه قبلاً به رأی گذاشته شده است", "id": id})
+		return
+	}
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 201, map[string]int64{"id": id})
+}
+
+type createSuggestionReq struct {
+	Text string `json:"text"`
+	Note string `json:"note"`
+}
+
+func (s *Server) handleCreateSuggestion(w http.ResponseWriter, r *http.Request) {
+	wordID, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	var req createSuggestionReq
+	if !readJSON(w, r, &req) {
+		return
+	}
+	text, note := cleanText(req.Text), cleanParagraph(req.Note)
+	if n := runeLen(text); n < 1 || n > 60 {
+		writeErr(w, 400, "پیشنهاد باید بین ۱ تا ۶۰ نویسه باشد")
+		return
+	}
+	if runeLen(note) > 300 {
+		writeErr(w, 400, "توضیح حداکثر ۳۰۰ نویسه است")
+		return
+	}
+	id, err := s.st.CreateSuggestion(r.Context(), currentUser(r).ID, wordID, text, note)
+	switch {
+	case errors.Is(err, store.ErrDuplicate):
+		writeErr(w, 409, "این پیشنهاد قبلاً ثبت شده؛ به آن رأی بدهید")
+	case isNotFound(err):
+		writeErr(w, 404, "این واژه پیدا نشد")
+	case err != nil:
+		s.internal(w, err)
+	default:
+		writeJSON(w, 201, map[string]int64{"id": id})
+	}
+}
+
+type voteReq struct {
+	Value int `json:"value"`
+}
+
+func (s *Server) handleVote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	var req voteReq
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.Value < -1 || req.Value > 1 {
+		writeErr(w, 400, "رأی نامعتبر")
+		return
+	}
+	err := s.st.Vote(r.Context(), currentUser(r).ID, id, req.Value)
+	if isNotFound(err) {
+		writeErr(w, 404, "این پیشنهاد پیدا نشد")
+		return
+	}
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	w.WriteHeader(204)
+}
+
+func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
+	u, err := s.st.UserByUsername(r.Context(), r.PathValue("username"))
+	if isNotFound(err) {
+		writeErr(w, 404, "این کاربر پیدا نشد")
+		return
+	}
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	words, err := s.st.ListWords(r.Context(), store.ListOpts{CreatedBy: u.ID, Limit: 50})
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	suggs, err := s.st.SuggestionsByUser(r.Context(), u.ID, viewerID(r))
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"user": u, "words": words, "suggestions": suggs})
+}
+
+type updateMeReq struct {
+	DisplayName string `json:"displayName"`
+	Bio         string `json:"bio"`
+}
+
+func (s *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
+	var req updateMeReq
+	if !readJSON(w, r, &req) {
+		return
+	}
+	name, bio := cleanText(req.DisplayName), cleanParagraph(req.Bio)
+	if n := runeLen(name); n < 2 || n > 40 {
+		writeErr(w, 400, "نام نمایشی باید بین ۲ تا ۴۰ نویسه باشد")
+		return
+	}
+	if runeLen(bio) > 160 {
+		writeErr(w, 400, "معرفی حداکثر ۱۶۰ نویسه است")
+		return
+	}
+	u, err := s.st.UpdateProfile(r.Context(), currentUser(r).ID, name, bio)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 200, meResponse{User: u})
+}

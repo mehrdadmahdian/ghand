@@ -1,0 +1,215 @@
+// Package server is the HTTP API of Ghande Parsi.
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/ghandeparsi/api/internal/store"
+	"golang.org/x/oauth2"
+)
+
+type Config struct {
+	AppOrigin     string // e.g. http://localhost:8080 — where the web app is served
+	SecureCookies bool
+	TrustProxy    bool // read client IP from X-Forwarded-For (only behind our nginx)
+	Google        *oauth2.Config
+}
+
+type Server struct {
+	cfg       Config
+	st        *store.Store
+	authLimit *rateLimiter
+	postLimit *rateLimiter
+}
+
+func New(cfg Config, st *store.Store) *Server {
+	return &Server{
+		cfg:       cfg,
+		st:        st,
+		authLimit: newRateLimiter(10, time.Minute), // 10 auth attempts / minute / IP
+		postLimit: newRateLimiter(60, time.Minute), // 60 writes / minute / IP
+	}
+}
+
+type ctxKey int
+
+const userKey ctxKey = 1
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
+	mux.HandleFunc("GET /api/stats", s.handleStats)
+
+	// Auth
+	mux.HandleFunc("GET /api/auth/providers", s.handleProviders)
+	mux.Handle("POST /api/auth/register", s.limit(s.authLimit, s.handleRegister))
+	mux.Handle("POST /api/auth/login", s.limit(s.authLimit, s.handleLogin))
+	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
+	mux.HandleFunc("GET /api/auth/me", s.handleMe)
+	mux.Handle("GET /api/auth/google/start", s.limit(s.authLimit, s.handleGoogleStart))
+	mux.HandleFunc("GET /api/auth/google/callback", s.handleGoogleCallback)
+
+	// Words / referendums
+	mux.HandleFunc("GET /api/words", s.handleListWords)
+	mux.Handle("POST /api/words", s.requireUser(s.limit(s.postLimit, s.handleCreateWord)))
+	mux.HandleFunc("GET /api/words/{id}", s.handleGetWord)
+	mux.Handle("POST /api/words/{id}/suggestions", s.requireUser(s.limit(s.postLimit, s.handleCreateSuggestion)))
+	mux.Handle("PUT /api/suggestions/{id}/vote", s.requireUser(s.limit(s.postLimit, s.handleVote)))
+
+	// People
+	mux.HandleFunc("GET /api/users/{username}", s.handleProfile)
+	mux.Handle("PATCH /api/me", s.requireUser(s.limit(s.postLimit, s.handleUpdateMe)))
+
+	return s.recoverer(s.securityHeaders(s.csrf(s.loadUser(mux))))
+}
+
+// ---- middleware ----
+
+func (s *Server) recoverer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				slog.Error("panic", "err", v, "path", r.URL.Path)
+				writeErr(w, 500, "خطای داخلی سرور")
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		h.Set("Cache-Control", "no-store")
+		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// csrf: cookies are SameSite=Lax, and on top of that every state-changing
+// request must come from our own origin and carry a custom header, which a
+// cross-site form cannot set without a CORS preflight (that we never allow).
+func (s *Server) csrf(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodOptions:
+			next.ServeHTTP(w, r)
+			return
+		}
+		if r.Header.Get("X-Requested-With") != "ghande" {
+			writeErr(w, 403, "درخواست نامعتبر")
+			return
+		}
+		if o := r.Header.Get("Origin"); o != "" && !sameOrigin(o, s.cfg.AppOrigin) {
+			writeErr(w, 403, "مبدأ درخواست مجاز نیست")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func sameOrigin(a, b string) bool {
+	ua, err1 := url.Parse(a)
+	ub, err2 := url.Parse(b)
+	return err1 == nil && err2 == nil && ua.Scheme == ub.Scheme && ua.Host == ub.Host
+}
+
+func (s *Server) loadUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
+			if u, err := s.st.UserBySession(r.Context(), hashToken(c.Value)); err == nil {
+				r = r.WithContext(context.WithValue(r.Context(), userKey, u))
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func currentUser(r *http.Request) *store.User {
+	u, _ := r.Context().Value(userKey).(*store.User)
+	return u
+}
+
+func viewerID(r *http.Request) int64 {
+	if u := currentUser(r); u != nil {
+		return u.ID
+	}
+	return 0
+}
+
+func (s *Server) requireUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if currentUser(r) == nil {
+			writeErr(w, 401, "برای این کار باید وارد شوید")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) limit(rl *rateLimiter, h http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !rl.allow(s.clientIP(r)) {
+			w.Header().Set("Retry-After", "60")
+			writeErr(w, 429, "درخواست‌ها زیاد است؛ کمی صبر کنید")
+			return
+		}
+		h(w, r)
+	})
+}
+
+func (s *Server) clientIP(r *http.Request) string {
+	if s.cfg.TrustProxy {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			return strings.TrimSpace(parts[len(parts)-1])
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// ---- helpers ----
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		writeErr(w, 400, "بدنه‌ی درخواست نامعتبر است")
+		return false
+	}
+	return true
+}
+
+func (s *Server) internal(w http.ResponseWriter, err error) {
+	slog.Error("internal error", "err", err)
+	writeErr(w, 500, "خطای داخلی سرور")
+}
+
+func isNotFound(err error) bool { return errors.Is(err, store.ErrNotFound) }
