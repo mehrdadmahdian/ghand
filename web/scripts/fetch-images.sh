@@ -2,6 +2,7 @@
 # Downloads the background photos (Wikimedia Commons, CC BY-SA 4.0) into public/img.
 # Credits are shown in the site footer; keep them if you change the photos.
 set -e
+mkdir -p "$(dirname "$0")/../public/img"
 cd "$(dirname "$0")/../public/img"
 UA="GhandeParsi/0.1 (image fetch)"
 get() { curl -fsSL -A "$UA" -o "$1" "https://commons.wikimedia.org/wiki/Special:FilePath/$2?width=$3"; echo "✓ $1"; }

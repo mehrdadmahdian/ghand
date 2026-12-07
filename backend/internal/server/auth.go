@@ -45,9 +45,11 @@ func hashToken(t string) []byte {
 	return h[:]
 }
 
-// promote makes the user an admin if their email is listed in ADMIN_EMAILS.
+// promote makes the user an admin if their email is listed in ADMIN_EMAILS
+// and has been verified (e.g. via Google sign-in). An unverified password
+// sign-up with an admin's address must not become admin.
 func (s *Server) promote(ctx context.Context, u *store.User) *store.User {
-	if u.IsAdmin() || !slices.Contains(s.cfg.AdminEmails, strings.ToLower(u.Email)) {
+	if !u.EmailVerified || u.IsAdmin() || !slices.Contains(s.cfg.AdminEmails, strings.ToLower(u.Email)) {
 		return u
 	}
 	if err := s.st.EnsureAdmins(ctx, []string{strings.ToLower(u.Email)}); err != nil {

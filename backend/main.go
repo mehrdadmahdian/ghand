@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -78,6 +79,20 @@ func main() {
 	if err := st.Migrate(ctx); err != nil {
 		slog.Error("migrate", "err", err)
 		os.Exit(1)
+	}
+	// One-off operator command: api make-admin <email>
+	if len(os.Args) == 3 && os.Args[1] == "make-admin" {
+		if err := st.MakeAdmin(ctx, os.Args[2]); err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				fmt.Fprintf(os.Stderr, "no account with email %s\n", os.Args[2])
+			} else {
+				fmt.Fprintf(os.Stderr, "make-admin: %v\n", err)
+			}
+			st.Close()
+			os.Exit(1)
+		}
+		fmt.Printf("%s is now admin\n", os.Args[2])
+		return
 	}
 	if err := st.EnsureAdmins(ctx, cfg.AdminEmails); err != nil {
 		slog.Error("admins", "err", err)

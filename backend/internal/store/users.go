@@ -164,11 +164,25 @@ func prefixed(p string) string {
 	return strings.Join(parts, ", ")
 }
 
-// EnsureAdmins promotes the given emails (from ADMIN_EMAILS) to admin.
+// EnsureAdmins promotes the given emails (from ADMIN_EMAILS) to admin,
+// but only accounts whose email has been verified.
 func (s *Store) EnsureAdmins(ctx context.Context, emails []string) error {
 	if len(emails) == 0 {
 		return nil
 	}
-	_, err := s.DB.Exec(ctx, `UPDATE users SET role='admin' WHERE lower(email) = ANY($1) AND role <> 'admin'`, emails)
+	_, err := s.DB.Exec(ctx, `UPDATE users SET role='admin' WHERE lower(email) = ANY($1) AND email_verified AND role <> 'admin'`, emails)
 	return err
+}
+
+// MakeAdmin promotes the account with this email to admin and marks its email
+// verified. It is run by hand by the operator (`api make-admin <email>`).
+func (s *Store) MakeAdmin(ctx context.Context, email string) error {
+	tag, err := s.DB.Exec(ctx, `UPDATE users SET role='admin', email_verified=TRUE WHERE lower(email)=lower($1)`, strings.TrimSpace(email))
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
