@@ -81,7 +81,11 @@ func (s *Server) handleListWords(w http.ResponseWriter, r *http.Request) {
 	if runeLen(query) > 60 {
 		query = string([]rune(query)[:60])
 	}
-	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: sort, Query: query, Limit: limit, Offset: offset})
+	kind := q.Get("kind")
+	if kind != "find" && kind != "coin" {
+		kind = ""
+	}
+	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: sort, Query: query, Limit: limit, Offset: offset, Kind: kind})
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -95,7 +99,7 @@ func (s *Server) handleGetWord(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "پیدا نشد")
 		return
 	}
-	word, err := s.st.GetWord(r.Context(), id, viewerID(r))
+	word, err := s.st.GetWord(r.Context(), id, viewerID(r), currentUser(r).IsAdmin())
 	if isNotFound(err) {
 		writeErr(w, 404, "این واژه پیدا نشد")
 		return
@@ -109,6 +113,7 @@ func (s *Server) handleGetWord(w http.ResponseWriter, r *http.Request) {
 
 type createWordReq struct {
 	Term        string   `json:"term"`
+	Kind        string   `json:"kind"`
 	Context     string   `json:"context"`
 	Suggestions []string `json:"suggestions"`
 }
@@ -128,6 +133,13 @@ func (s *Server) handleCreateWord(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "توضیح حداکثر ۵۰۰ نویسه است")
 		return
 	}
+	if req.Kind == "" {
+		req.Kind = "find"
+	}
+	if req.Kind != "find" && req.Kind != "coin" {
+		writeErr(w, 400, "نوع رأی‌گیری نامعتبر است")
+		return
+	}
 	if len(req.Suggestions) > 3 {
 		writeErr(w, 400, "حداکثر سه پیشنهاد اولیه")
 		return
@@ -144,9 +156,9 @@ func (s *Server) handleCreateWord(w http.ResponseWriter, r *http.Request) {
 		}
 		alts = append(alts, a)
 	}
-	id, err := s.st.CreateWord(r.Context(), currentUser(r).ID, term, ctxText, alts)
+	id, err := s.st.CreateWord(r.Context(), currentUser(r).ID, term, ctxText, req.Kind, alts)
 	if errors.Is(err, store.ErrDuplicate) {
-		writeJSON(w, 409, map[string]any{"error": "این واژه قبلاً به رأی گذاشته شده است", "id": id})
+		writeJSON(w, 409, map[string]any{"error": "این واژه قبلاً به رأی گذاشته شده", "id": id})
 		return
 	}
 	if err != nil {
@@ -270,5 +282,45 @@ func (s *Server) handleUpdateMe(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, 200, meResponse{User: u})
+	writeJSON(w, 200, me(u))
+}
+
+type reportReq struct {
+	Reason       string `json:"reason"`
+	Note         string `json:"note"`
+	SuggestionID *int64 `json:"suggestionId"`
+}
+
+var reportReasons = map[string]bool{"off_topic": true, "offensive": true, "spam": true, "duplicate": true, "other": true}
+
+func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
+	wordID, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	var req reportReq
+	if !readJSON(w, r, &req) {
+		return
+	}
+	note := cleanParagraph(req.Note)
+	if !reportReasons[req.Reason] {
+		writeErr(w, 400, "دلیل گزارش را انتخاب کن")
+		return
+	}
+	if runeLen(note) > 300 {
+		writeErr(w, 400, "توضیح حداکثر ۳۰۰ نویسه است")
+		return
+	}
+	err := s.st.CreateReport(r.Context(), currentUser(r).ID, wordID, req.SuggestionID, req.Reason, note)
+	switch {
+	case errors.Is(err, store.ErrDuplicate):
+		writeErr(w, 409, "قبلاً این را گزارش داده‌ای؛ داریم بررسی‌اش می‌کنیم")
+	case isNotFound(err):
+		writeErr(w, 404, "پیدا نشد")
+	case err != nil:
+		s.internal(w, err)
+	default:
+		w.WriteHeader(204)
+	}
 }

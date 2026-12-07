@@ -10,6 +10,7 @@ const oauthErrors = {
   exchange: 'ارتباط با گوگل برقرار نشد.',
   profile: 'ایمیل حساب گوگل تأیید نشده است.',
   google_disabled: 'ورود با گوگل فعال نیست.',
+  blocked: 'این حساب مسدود شده. اگه فکر می‌کنی اشتباه شده، از «تماس با ما» خبرمون کن.',
 }
 
 export default function Login() {
@@ -46,8 +47,8 @@ export default function Login() {
     <div className="auth-wrap">
       <div className="card auth-card">
         <div className="auth-logo"><Logo size={48} /></div>
-        <h1 className="page-title center-text">{mode === 'login' ? 'خوش برگشتی' : 'به قند پارسی بپیوند'}</h1>
-        <p className="muted center-text">برای رأی دادن و پیشنهاد واژه وارد شو.</p>
+        <h1 className="page-title center-text">{mode === 'login' ? 'خوش اومدی' : 'بیا تو جمع'}</h1>
+        <p className="muted center-text">برای رأی دادن و پیشنهاد دادن وارد شو.</p>
 
         {providers.google && (
           <>
@@ -63,8 +64,8 @@ export default function Login() {
           {mode === 'register' && (
             <input className="input" value={form.displayName} onChange={set('displayName')} placeholder="نام نمایشی" maxLength={40} required />
           )}
-          <input className="input" type="email" dir="ltr" value={form.email} onChange={set('email')} placeholder="email@example.com" autoComplete="email" required />
-          <input className="input" type="password" dir="ltr" value={form.password} onChange={set('password')} placeholder="••••••••"
+          <input className="input" type="email" dir="ltr" value={form.email} onChange={set('email')} placeholder="ایمیل" autoComplete="email" required />
+          <input className="input" type="password" dir="ltr" value={form.password} onChange={set('password')} placeholder="گذرواژه (دست‌کم ۸ نویسه)"
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} maxLength={72} required />
           {err && <p className="form-error">{err}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy ? '…' : mode === 'login' ? 'ورود' : 'ساخت حساب'}</button>
@@ -73,7 +74,7 @@ export default function Login() {
         <p className="muted center-text switch">
           {mode === 'login' ? 'حساب نداری؟ ' : 'حساب داری؟ '}
           <button className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setErr('') }}>
-            {mode === 'login' ? 'ثبت‌نام کن' : 'وارد شو'}
+            {mode === 'login' ? 'بساز' : 'وارد شو'}
           </button>
         </p>
       </div>

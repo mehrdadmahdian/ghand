@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
-import { api, faNum } from '../api'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { api, faNum, KINDS } from '../api'
 import { useAuth } from '../auth'
 
 export function Logo({ size = 30 }) {
@@ -49,9 +50,18 @@ export function AuthorChip({ author, official }) {
   )
 }
 
+export function KindBadge({ kind }) {
+  const k = KINDS[kind] || KINDS.find
+  return <span className={`chip kind kind-${kind}`} title={k.hint}>{kind === 'coin' ? '✦' : '⌕'} {k.label}</span>
+}
+
 export function WordCard({ word }) {
   return (
     <Link to={`/w/${word.id}`} className="card word-card">
+      <div className="word-card-kind">
+        <KindBadge kind={word.kind} />
+        {word.hidden && <span className="chip chip-hidden">پنهان</span>}
+      </div>
       <div className="word-card-top">
         <span className="term">{word.term}</span>
         <span className="arrow" aria-hidden>←</span>
@@ -69,7 +79,7 @@ export function WordCard({ word }) {
         {word.author && (
           <>
             <span className="dot" />
-            <span>از {word.author.displayName}</span>
+            <span className="ellipsis">از {word.author.displayName}</span>
           </>
         )}
       </div>
@@ -121,5 +131,88 @@ export function Skeleton({ rows = 3 }) {
         <div key={i} className="card skeleton" />
       ))}
     </div>
+  )
+}
+
+// "Tell me about new words" box — works for guests (email) and members (one tap).
+export function SubscribeBox({ compact }) {
+  const { user } = useAuth()
+  const [status, setStatus] = useState(null) // none | pending | active
+  const [email, setEmail] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (user) api.subscribeStatus().then((d) => setStatus(d.status)).catch(() => setStatus('none'))
+    else setStatus('none')
+  }, [user?.id])
+
+  async function sub(e) {
+    e?.preventDefault()
+    setErr('')
+    setBusy(true)
+    try {
+      const d = await api.subscribe(email)
+      setStatus(d.status)
+    } catch (e) {
+      setErr(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function unsub() {
+    setBusy(true)
+    try { await api.unsubscribe(); setStatus('none') } finally { setBusy(false) }
+  }
+
+  if (status === null) return null
+  return (
+    <div className={`card subscribe ${compact ? 'compact' : ''}`}>
+      <div className="subscribe-text">
+        <strong>{status === 'active' ? 'خبرت می‌کنیم 🙌' : 'واژه‌ی تازه که اومد، خبرت کنیم؟'}</strong>
+        <p className="muted">
+          {status === 'active'
+            ? 'هر وقت واژه‌ی تازه‌ای منتظر رأی بود، روزی حداکثر یک ایمیل برات می‌فرستیم.'
+            : status === 'pending'
+              ? 'یه ایمیل تأیید برات فرستادیم؛ پیوندش رو باز کن تا شروع کنیم.'
+              : 'روزی حداکثر یک ایمیل، فقط وقتی واژه‌ای منتظر رأی توست. هر وقت خواستی با یک کلیک لغوش کن.'}
+        </p>
+      </div>
+      {status === 'active' ? (
+        <button className="btn btn-ghost btn-sm" onClick={unsub} disabled={busy}>دیگه نفرست</button>
+      ) : status === 'pending' ? null : user ? (
+        <button className="btn btn-primary btn-sm" onClick={sub} disabled={busy}>آره، خبرم کن</button>
+      ) : (
+        <form className="subscribe-form" onSubmit={sub}>
+          <input className="input" type="email" dir="ltr" placeholder="ایمیل" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <button className="btn btn-primary btn-sm" disabled={busy}>خبرم کن</button>
+        </form>
+      )}
+      {err && <p className="form-error">{err}</p>}
+    </div>
+  )
+}
+
+// Simple modal shell used by the report dialog.
+export function Modal({ title, onClose, children }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
+  }, [onClose])
+  return createPortal(
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet sheet-sm" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="sheet-grip" aria-hidden />
+        <div className="sheet-head">
+          <h2>{title}</h2>
+          <button className="icon-btn" onClick={onClose} aria-label="بستن">✕</button>
+        </div>
+        <div className="sheet-pad">{children}</div>
+      </div>
+    </div>,
+    document.body,
   )
 }

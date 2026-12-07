@@ -30,14 +30,45 @@ export const api = {
   login: (b) => request('POST', '/auth/login', b),
   logout: () => request('POST', '/auth/logout'),
   stats: () => request('GET', '/stats'),
-  words: ({ sort = 'top', q = '', offset = 0 } = {}) =>
-    request('GET', `/words?sort=${sort}&q=${encodeURIComponent(q)}&offset=${offset}`),
+  words: ({ sort = 'top', q = '', offset = 0, kind = '' } = {}) =>
+    request('GET', `/words?sort=${sort}&kind=${kind}&q=${encodeURIComponent(q)}&offset=${offset}`),
   word: (id) => request('GET', `/words/${id}`),
   createWord: (b) => request('POST', '/words', b),
   suggest: (id, b) => request('POST', `/words/${id}/suggestions`, b),
   vote: (id, value) => request('PUT', `/suggestions/${id}/vote`, { value }),
   profile: (username) => request('GET', `/users/${encodeURIComponent(username)}`),
   updateMe: (b) => request('PATCH', '/me', b),
+  report: (id, b) => request('POST', `/words/${id}/report`, b),
+  contact: (b) => request('POST', '/contact', b),
+  subscribe: (email) => request('POST', '/subscribe', { email }),
+  subscribeStatus: () => request('GET', '/subscribe/status'),
+  confirmSubscription: (token) => request('POST', `/subscribe/confirm?token=${encodeURIComponent(token)}`),
+  unsubscribe: (token) => request('POST', `/unsubscribe${token ? `?token=${encodeURIComponent(token)}` : ''}`),
+  admin: {
+    overview: () => request('GET', '/admin/overview'),
+    reports: (status = 'open') => request('GET', `/admin/reports?status=${status}`),
+    resolve: (id, action) => request('POST', `/admin/reports/${id}/resolve`, { action }),
+    users: (q = '') => request('GET', `/admin/users?q=${encodeURIComponent(q)}`),
+    block: (id, blocked) => request('POST', `/admin/users/${id}/block`, { blocked }),
+    words: (q = '') => request('GET', `/admin/words?q=${encodeURIComponent(q)}`),
+    hideWord: (id, hidden) => request('POST', `/admin/words/${id}/hide`, { hidden }),
+    deleteSuggestion: (id) => request('DELETE', `/admin/suggestions/${id}`),
+    messages: () => request('GET', '/admin/messages'),
+    readMessage: (id, read) => request('POST', `/admin/messages/${id}/read`, { read }),
+  },
+}
+
+export const KINDS = {
+  find: { label: 'معادل‌یابی', hint: 'معادل خوبش هست، فقط باید پیداش کنیم' },
+  coin: { label: 'واژه‌سازی', hint: 'هنوز معادلی نداره، باید بسازیمش' },
+}
+
+export const REPORT_REASONS = {
+  off_topic: 'ربطی به واژه‌یابی نداره',
+  offensive: 'توهین‌آمیز یا زننده‌ست',
+  spam: 'تبلیغ یا هرزنامه‌ست',
+  duplicate: 'تکراریه',
+  other: 'یه چیز دیگه',
 }
 
 const fa = new Intl.NumberFormat('fa-IR')

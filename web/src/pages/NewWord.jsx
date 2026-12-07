@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api } from '../api'
+import { api, KINDS } from '../api'
 import { useAuth } from '../auth'
 
 export default function NewWord() {
   const { user } = useAuth()
   const nav = useNavigate()
   const [term, setTerm] = useState('')
+  const [kind, setKind] = useState('find')
   const [context, setContext] = useState('')
   const [alts, setAlts] = useState(['', '', ''])
   const [err, setErr] = useState('')
@@ -17,8 +18,8 @@ export default function NewWord() {
   if (!user) {
     return (
       <div className="card form-card narrow center-text">
-        <h1 className="page-title">یک واژه به رأی بگذار</h1>
-        <p className="muted">برای گذاشتن یک واژه به رأی، اول <Link to="/login">وارد شو</Link>.</p>
+        <h1 className="page-title">یه واژه بذار وسط</h1>
+        <p className="muted">برای شروع یه رأی‌گیری، اول <Link to="/login">وارد شو</Link>.</p>
       </div>
     )
   }
@@ -29,7 +30,7 @@ export default function NewWord() {
     setDupId(null)
     setBusy(true)
     try {
-      const { id } = await api.createWord({ term, context, suggestions: alts.filter((a) => a.trim()) })
+      const { id } = await api.createWord({ term, kind, context, suggestions: alts.filter((a) => a.trim()) })
       nav(`/w/${id}`)
     } catch (e) {
       setErr(e.message)
@@ -41,20 +42,34 @@ export default function NewWord() {
 
   return (
     <div className="card form-card narrow">
-      <p className="eyebrow">رفراندوم تازه</p>
-      <h1 className="page-title">کدام واژه آزارت می‌دهد؟</h1>
-      <p className="muted">واژه‌ی بیگانه یا نامأنوسی که زیاد می‌بینی را بنویس. اگر جایگزینی به ذهنت می‌رسد، همین‌جا پیشنهاد بده.</p>
+      <p className="eyebrow">رأی‌گیری تازه</p>
+      <h1 className="page-title">کدوم واژه رو بذاریم وسط؟</h1>
+      <p className="muted">یه واژه‌ی فرنگی یا نچسب که زیاد می‌بینی. اگه چیزی به ذهنت می‌رسه، همین‌جا پیشنهاد بده.</p>
       <form onSubmit={submit} className="form">
         <label className="field">
           <span>واژه</span>
           <input className="input input-xl" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="مثلاً: کامنت" maxLength={60} required autoFocus />
         </label>
+
+        <div className="field">
+          <span>دنبال چی هستیم؟</span>
+          <div className="kind-pick">
+            {Object.entries(KINDS).map(([k, v]) => (
+              <label key={k} className={`kind-opt ${kind === k ? 'on' : ''}`}>
+                <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
+                <strong>{k === 'coin' ? '✦' : '⌕'} {v.label}</strong>
+                <span>{v.hint}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
         <label className="field">
-          <span>کجا و چطور به کار می‌رود؟</span>
-          <textarea className="input" value={context} onChange={(e) => setContext(e.target.value)} placeholder="یک جمله‌ی نمونه از شبکه‌های اجتماعی…" maxLength={500} rows={3} />
+          <span>کجا می‌بینیمش؟</span>
+          <textarea className="input" value={context} onChange={(e) => setContext(e.target.value)} placeholder="یه جمله‌ی نمونه از اینستا، توییتر یا محل کار…" maxLength={500} rows={3} />
         </label>
         <div className="field">
-          <span>پیشنهادهای تو (اختیاری)</span>
+          <span>پیشنهاد خودت (دلخواه)</span>
           <div className="alts">
             {alts.map((a, i) => (
               <input key={i} className="input" value={a} maxLength={60} placeholder={['دیدگاه', 'نظر', 'یادداشت'][i]}
@@ -64,10 +79,10 @@ export default function NewWord() {
         </div>
         {err && (
           <p className="form-error">
-            {err} {dupId && <Link to={`/w/${dupId}`}>رفتن به آن واژه</Link>}
+            {err} {dupId && <Link to={`/w/${dupId}`}>برو سراغش</Link>}
           </p>
         )}
-        <button className="btn btn-primary" disabled={busy || !term.trim()}>{busy ? '…' : 'به رأی بگذار'}</button>
+        <button className="btn btn-primary" disabled={busy || !term.trim()}>{busy ? '…' : 'بذارش وسط'}</button>
       </form>
     </div>
   )

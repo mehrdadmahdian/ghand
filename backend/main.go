@@ -46,6 +46,24 @@ func main() {
 		slog.Info("google sign-in enabled")
 	}
 
+	cfg.Mailer = &server.Mailer{
+		Host: os.Getenv("SMTP_HOST"), Port: env("SMTP_PORT", "587"),
+		User: os.Getenv("SMTP_USER"), Pass: os.Getenv("SMTP_PASS"),
+		From: env("MAIL_FROM", "قند پارسی <no-reply@localhost>"),
+	}
+	if !cfg.Mailer.Enabled() {
+		slog.Warn("SMTP_HOST not set: emails are logged, not sent")
+	}
+	for _, e := range strings.Split(os.Getenv("ADMIN_EMAILS"), ",") {
+		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
+			cfg.AdminEmails = append(cfg.AdminEmails, e)
+		}
+	}
+	digestEvery, err := time.ParseDuration(env("DIGEST_EVERY", "24h"))
+	if err != nil || digestEvery < time.Minute {
+		digestEvery = 24 * time.Hour
+	}
+
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
 		slog.Error("DATABASE_URL is required")
@@ -61,6 +79,11 @@ func main() {
 		slog.Error("migrate", "err", err)
 		os.Exit(1)
 	}
+	if err := st.EnsureAdmins(ctx, cfg.AdminEmails); err != nil {
+		slog.Error("admins", "err", err)
+	}
+	api := server.New(cfg, st)
+	go api.RunDigest(ctx, digestEvery)
 
 	go func() {
 		t := time.NewTicker(time.Hour)
@@ -77,7 +100,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              ":" + env("PORT", "8000"),
-		Handler:           server.New(cfg, st).Handler(),
+		Handler:           api.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

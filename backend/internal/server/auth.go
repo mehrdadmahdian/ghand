@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/mail"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -44,6 +45,20 @@ func hashToken(t string) []byte {
 	return h[:]
 }
 
+// promote makes the user an admin if their email is listed in ADMIN_EMAILS.
+func (s *Server) promote(ctx context.Context, u *store.User) *store.User {
+	if u.IsAdmin() || !slices.Contains(s.cfg.AdminEmails, strings.ToLower(u.Email)) {
+		return u
+	}
+	if err := s.st.EnsureAdmins(ctx, []string{strings.ToLower(u.Email)}); err != nil {
+		return u
+	}
+	if nu, err := s.st.UserByID(ctx, u.ID); err == nil {
+		return nu
+	}
+	return u
+}
+
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID int64) error {
 	token := randomToken(32)
 	exp := time.Now().Add(sessionTTL)
@@ -61,13 +76,28 @@ func (s *Server) clearCookie(w http.ResponseWriter, name, path string) {
 	http.SetCookie(w, &http.Cookie{Name: name, Value: "", Path: path, MaxAge: -1, HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode})
 }
 
+type meUser struct {
+	*store.User
+	Email   string `json:"email"`
+	IsAdmin bool   `json:"isAdmin,omitempty"`
+}
+
 type meResponse struct {
-	User *store.User `json:"user"`
+	User *meUser `json:"user"`
+}
+
+func me(u *store.User) meResponse {
+	if u == nil {
+		return meResponse{}
+	}
+	return meResponse{User: &meUser{User: u, Email: u.Email, IsAdmin: u.IsAdmin()}}
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, meResponse{User: currentUser(r)})
+	writeJSON(w, 200, me(currentUser(r)))
 }
+
+const blockedMsg = "این حساب مسدود شده. اگه فکر می‌کنی اشتباه شده، از «تماس با ما» خبرمون کن."
 
 func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]bool{"google": s.cfg.Google != nil, "password": true})
@@ -95,11 +125,11 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	email, ok := normalizeEmail(c.Email)
 	if !ok {
-		writeErr(w, 400, "ایمیل معتبر نیست")
+		writeErr(w, 400, "ایمیل درست نیست")
 		return
 	}
 	if len(c.Password) < 8 || len(c.Password) > 72 {
-		writeErr(w, 400, "رمز عبور باید بین ۸ تا ۷۲ نویسه باشد")
+		writeErr(w, 400, "گذرواژه باید بین ۸ تا ۷۲ نویسه باشد")
 		return
 	}
 	name := cleanText(c.DisplayName)
@@ -115,18 +145,19 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 	h := string(hash)
 	u, err := s.st.CreateUser(r.Context(), email, name, &h, nil, false, "")
 	if errors.Is(err, store.ErrDuplicate) {
-		writeErr(w, 409, "با این ایمیل قبلاً حساب ساخته شده است")
+		writeErr(w, 409, "با این ایمیل قبلاً حساب ساخته شده؛ وارد شو")
 		return
 	}
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
+	u = s.promote(r.Context(), u)
 	if err := s.startSession(w, r, u.ID); err != nil {
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, 201, meResponse{User: u})
+	writeJSON(w, 201, me(u))
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
@@ -146,14 +177,19 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	pwOK := bcrypt.CompareHashAndPassword(hash, []byte(c.Password)) == nil
 	if u == nil || u.PasswordHash == nil || !pwOK {
-		writeErr(w, 401, "ایمیل یا رمز عبور اشتباه است")
+		writeErr(w, 401, "ایمیل یا گذرواژه درست نیست")
 		return
 	}
+	if u.IsBlocked() {
+		writeErr(w, 403, blockedMsg)
+		return
+	}
+	u = s.promote(r.Context(), u)
 	if err := s.startSession(w, r, u.ID); err != nil {
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, 200, meResponse{User: u})
+	writeJSON(w, 200, me(u))
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -229,6 +265,11 @@ func (s *Server) handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
+	if u.IsBlocked() {
+		fail("blocked")
+		return
+	}
+	s.promote(ctx, u)
 	if err := s.startSession(w, r, u.ID); err != nil {
 		s.internal(w, err)
 		return

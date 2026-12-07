@@ -43,6 +43,8 @@ type Word struct {
 	VoteCount       int          `json:"voteCount"`
 	Top             *TopAlt      `json:"top"`
 	Suggestions     []Suggestion `json:"suggestions,omitempty"`
+	Hidden          bool         `json:"hidden,omitempty"`
+	Kind            string       `json:"kind"`
 }
 
 func author(username, name, avatar *string) *Author {
@@ -65,10 +67,13 @@ type ListOpts struct {
 	Limit     int
 	Offset    int
 	CreatedBy int64
+	// Admin views include hidden words.
+	IncludeHidden bool
+	Kind          string // "" | "find" | "coin"
 }
 
 const wordSelect = `
-SELECT w.id, w.term, w.context, w.created_at,
+SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind,
        u.username, u.display_name, u.avatar_url,
        (SELECT count(*) FROM suggestions s WHERE s.word_id = w.id) AS sugg_count,
        (SELECT count(*) FROM votes v JOIN suggestions s ON s.id = v.suggestion_id WHERE s.word_id = w.id) AS vote_count,
@@ -97,8 +102,10 @@ func (s *Store) ListWords(ctx context.Context, o ListOpts) ([]Word, error) {
 	q := wordSelect + `
 WHERE ($1 = '' OR w.term ILIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id AND s.text ILIKE '%' || $1 || '%'))
   AND ($2 = 0 OR w.created_by = $2)
+  AND ($5 OR w.hidden_at IS NULL)
+  AND ($6 = '' OR w.kind = $6)
 ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
-	rows, err := s.DB.Query(ctx, q, o.Query, o.CreatedBy, o.Limit, o.Offset)
+	rows, err := s.DB.Query(ctx, q, o.Query, o.CreatedBy, o.Limit, o.Offset, o.IncludeHidden, o.Kind)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +115,7 @@ ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 		var w Word
 		var un, dn, av, topText *string
 		var topScore *int
-		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore); err != nil {
+		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore); err != nil {
 			return nil, err
 		}
 		w.Author = author(un, dn, av)
@@ -120,13 +127,18 @@ ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 	return out, rows.Err()
 }
 
-func (s *Store) GetWord(ctx context.Context, id, viewerID int64) (*Word, error) {
+// GetWord returns a word with its suggestions. Hidden words are returned only
+// when includeHidden is set (admins).
+func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden bool) (*Word, error) {
 	var w Word
 	var un, dn, av, topText *string
 	var topScore *int
-	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore)
+	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore)
 	if err != nil {
 		return nil, notFound(err)
+	}
+	if w.Hidden && !includeHidden {
+		return nil, ErrNotFound
 	}
 	w.Author = author(un, dn, av)
 	if topText != nil {
@@ -170,18 +182,18 @@ LIMIT 200`, arg, viewerID)
 }
 
 func (s *Store) SuggestionsByUser(ctx context.Context, userID, viewerID int64) ([]Suggestion, error) {
-	return s.suggestions(ctx, `s.created_by = $1`, userID, viewerID)
+	return s.suggestions(ctx, `s.created_by = $1 AND w.hidden_at IS NULL`, userID, viewerID)
 }
 
 // CreateWord opens a referendum, optionally with the author's first alternatives.
-func (s *Store) CreateWord(ctx context.Context, userID int64, term, context string, alts []string) (int64, error) {
+func (s *Store) CreateWord(ctx context.Context, userID int64, term, context, kind string, alts []string) (int64, error) {
 	tx, err := s.DB.Begin(ctx)
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback(ctx)
 	var id int64
-	err = tx.QueryRow(ctx, `INSERT INTO words (term, context, created_by) VALUES ($1,$2,$3) RETURNING id`, term, context, userID).Scan(&id)
+	err = tx.QueryRow(ctx, `INSERT INTO words (term, context, created_by, kind) VALUES ($1,$2,$3,$4) RETURNING id`, term, context, userID, kind).Scan(&id)
 	if isUnique(err) {
 		var existing int64
 		s.DB.QueryRow(ctx, `SELECT id FROM words WHERE lower(term)=lower($1)`, term).Scan(&existing)
@@ -201,7 +213,7 @@ func (s *Store) CreateWord(ctx context.Context, userID int64, term, context stri
 func (s *Store) CreateSuggestion(ctx context.Context, userID, wordID int64, text, note string) (int64, error) {
 	var id int64
 	err := s.DB.QueryRow(ctx, `INSERT INTO suggestions (word_id, text, note, created_by)
-		SELECT $1,$2,$3,$4 WHERE EXISTS (SELECT 1 FROM words WHERE id=$1) RETURNING id`, wordID, text, note, userID).Scan(&id)
+		SELECT $1,$2,$3,$4 WHERE EXISTS (SELECT 1 FROM words WHERE id=$1 AND hidden_at IS NULL) RETURNING id`, wordID, text, note, userID).Scan(&id)
 	if isUnique(err) {
 		return 0, ErrDuplicate
 	}
@@ -211,7 +223,7 @@ func (s *Store) CreateSuggestion(ctx context.Context, userID, wordID int64, text
 // Vote sets the viewer's vote on a suggestion: 1, -1, or 0 to clear it.
 func (s *Store) Vote(ctx context.Context, userID, suggestionID int64, value int) error {
 	var exists bool
-	if err := s.DB.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM suggestions WHERE id=$1)`, suggestionID).Scan(&exists); err != nil {
+	if err := s.DB.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM suggestions s JOIN words w ON w.id=s.word_id WHERE s.id=$1 AND w.hidden_at IS NULL)`, suggestionID).Scan(&exists); err != nil {
 		return err
 	}
 	if !exists {
@@ -235,7 +247,7 @@ type Stats struct {
 
 func (s *Store) Stats(ctx context.Context) (Stats, error) {
 	var st Stats
-	err := s.DB.QueryRow(ctx, `SELECT (SELECT count(*) FROM words), (SELECT count(*) FROM suggestions), (SELECT count(*) FROM votes), (SELECT count(*) FROM users)`).
+	err := s.DB.QueryRow(ctx, `SELECT (SELECT count(*) FROM words WHERE hidden_at IS NULL), (SELECT count(*) FROM suggestions), (SELECT count(*) FROM votes), (SELECT count(*) FROM users)`).
 		Scan(&st.Words, &st.Suggestions, &st.Votes, &st.People)
 	return st, err
 }

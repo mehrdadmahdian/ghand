@@ -21,6 +21,8 @@ type Config struct {
 	SecureCookies bool
 	TrustProxy    bool // read client IP from X-Forwarded-For (only behind our nginx)
 	Google        *oauth2.Config
+	Mailer        *Mailer
+	AdminEmails   []string // lower-case; these accounts become admins on sign-in
 }
 
 type Server struct {
@@ -67,7 +69,28 @@ func (s *Server) Handler() http.Handler {
 
 	// People
 	mux.HandleFunc("GET /api/users/{username}", s.handleProfile)
+	mux.HandleFunc("GET /api/og/words/{id}", s.handleOG)
 	mux.Handle("PATCH /api/me", s.requireUser(s.limit(s.postLimit, s.handleUpdateMe)))
+	mux.Handle("POST /api/words/{id}/report", s.requireUser(s.limit(s.postLimit, s.handleReport)))
+
+	// Contact & email digest
+	mux.Handle("POST /api/contact", s.limit(s.authLimit, s.handleContact))
+	mux.Handle("POST /api/subscribe", s.limit(s.authLimit, s.handleSubscribe))
+	mux.HandleFunc("GET /api/subscribe/status", s.handleSubscribeStatus)
+	mux.HandleFunc("POST /api/subscribe/confirm", s.handleSubscribeConfirm)
+	mux.HandleFunc("POST /api/unsubscribe", s.handleUnsubscribe) // also RFC 8058 one-click from mail apps
+
+	// Admin
+	mux.Handle("GET /api/admin/overview", s.requireAdmin(s.handleAdminOverview))
+	mux.Handle("GET /api/admin/reports", s.requireAdmin(s.handleAdminReports))
+	mux.Handle("POST /api/admin/reports/{id}/resolve", s.requireAdmin(s.handleAdminResolveReport))
+	mux.Handle("GET /api/admin/users", s.requireAdmin(s.handleAdminUsers))
+	mux.Handle("POST /api/admin/users/{id}/block", s.requireAdmin(s.handleAdminBlock))
+	mux.Handle("GET /api/admin/words", s.requireAdmin(s.handleAdminWords))
+	mux.Handle("POST /api/admin/words/{id}/hide", s.requireAdmin(s.handleAdminHideWord))
+	mux.Handle("DELETE /api/admin/suggestions/{id}", s.requireAdmin(s.handleAdminDeleteSuggestion))
+	mux.Handle("GET /api/admin/messages", s.requireAdmin(s.handleAdminMessages))
+	mux.Handle("POST /api/admin/messages/{id}/read", s.requireAdmin(s.handleAdminReadMessage))
 
 	return s.recoverer(s.securityHeaders(s.csrf(s.loadUser(mux))))
 }
@@ -79,7 +102,7 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 		defer func() {
 			if v := recover(); v != nil {
 				slog.Error("panic", "err", v, "path", r.URL.Path)
-				writeErr(w, 500, "خطای داخلی سرور")
+				writeErr(w, 500, "یه مشکلی پیش اومد؛ دوباره امتحان کن")
 			}
 		}()
 		next.ServeHTTP(w, r)
@@ -108,6 +131,11 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// One-click unsubscribe from mail apps: authorised by its secret token alone.
+		if r.URL.Path == "/api/unsubscribe" {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if r.Header.Get("X-Requested-With") != "ghande" {
 			writeErr(w, 403, "درخواست نامعتبر")
 			return
@@ -129,7 +157,7 @@ func sameOrigin(a, b string) bool {
 func (s *Server) loadUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
-			if u, err := s.st.UserBySession(r.Context(), hashToken(c.Value)); err == nil {
+			if u, err := s.st.UserBySession(r.Context(), hashToken(c.Value)); err == nil && !u.IsBlocked() {
 				r = r.WithContext(context.WithValue(r.Context(), userKey, u))
 			}
 		}
@@ -152,10 +180,20 @@ func viewerID(r *http.Request) int64 {
 func (s *Server) requireUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if currentUser(r) == nil {
-			writeErr(w, 401, "برای این کار باید وارد شوید")
+			writeErr(w, 401, "برای این کار اول وارد شو")
 			return
 		}
 		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) requireAdmin(h http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !currentUser(r).IsAdmin() {
+			writeErr(w, 404, "پیدا نشد")
+			return
+		}
+		h(w, r)
 	})
 }
 
@@ -163,7 +201,7 @@ func (s *Server) limit(rl *rateLimiter, h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !rl.allow(s.clientIP(r)) {
 			w.Header().Set("Retry-After", "60")
-			writeErr(w, 429, "درخواست‌ها زیاد است؛ کمی صبر کنید")
+			writeErr(w, 429, "یه کم تند رفتی! چند لحظه صبر کن")
 			return
 		}
 		h(w, r)
@@ -209,7 +247,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
 
 func (s *Server) internal(w http.ResponseWriter, err error) {
 	slog.Error("internal error", "err", err)
-	writeErr(w, 500, "خطای داخلی سرور")
+	writeErr(w, 500, "یه مشکلی پیش اومد؛ دوباره امتحان کن")
 }
 
 func isNotFound(err error) bool { return errors.Is(err, store.ErrNotFound) }

@@ -20,13 +20,18 @@ type User struct {
 	Bio           string    `json:"bio"`
 	AvatarURL     string    `json:"avatarUrl"`
 	CreatedAt     time.Time `json:"createdAt"`
+	Role          string     `json:"-"`
+	BlockedAt     *time.Time `json:"-"`
 }
 
-const userCols = `id, email, email_verified, password_hash, google_sub, username, display_name, bio, avatar_url, created_at`
+func (u *User) IsAdmin() bool   { return u != nil && u.Role == "admin" }
+func (u *User) IsBlocked() bool { return u != nil && u.BlockedAt != nil }
+
+const userCols = `id, email, email_verified, password_hash, google_sub, username, display_name, bio, avatar_url, created_at, role, blocked_at`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	u := &User{}
-	err := row.Scan(&u.ID, &u.Email, &u.EmailVerified, &u.PasswordHash, &u.GoogleSub, &u.Username, &u.DisplayName, &u.Bio, &u.AvatarURL, &u.CreatedAt)
+	err := row.Scan(&u.ID, &u.Email, &u.EmailVerified, &u.PasswordHash, &u.GoogleSub, &u.Username, &u.DisplayName, &u.Bio, &u.AvatarURL, &u.CreatedAt, &u.Role, &u.BlockedAt)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -157,4 +162,13 @@ func prefixed(p string) string {
 		parts[i] = p + parts[i]
 	}
 	return strings.Join(parts, ", ")
+}
+
+// EnsureAdmins promotes the given emails (from ADMIN_EMAILS) to admin.
+func (s *Store) EnsureAdmins(ctx context.Context, emails []string) error {
+	if len(emails) == 0 {
+		return nil
+	}
+	_, err := s.DB.Exec(ctx, `UPDATE users SET role='admin' WHERE lower(email) = ANY($1) AND role <> 'admin'`, emails)
+	return err
 }
