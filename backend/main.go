@@ -62,6 +62,14 @@ func main() {
 	if n, err := strconv.Atoi(env("PUBLISH_PER_DAY", "5")); err == nil && n >= 0 && n <= 100 {
 		cfg.PublishPerDay = n
 	}
+	cfg.ImageDir = env("IMAGE_DIR", "")
+	if cfg.ImageDir != "" {
+		if err := os.MkdirAll(cfg.ImageDir, 0o755); err != nil {
+			slog.Error("IMAGE_DIR", "err", err)
+		}
+	} else {
+		slog.Warn("IMAGE_DIR not set: the share-card picture library is off")
+	}
 	digestEvery, err := time.ParseDuration(env("DIGEST_EVERY", "24h"))
 	if err != nil || digestEvery < time.Minute {
 		digestEvery = 24 * time.Hour
@@ -94,6 +102,16 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("%s is now admin\n", os.Args[2])
+		return
+	}
+	// Operator command: api card-images-import <category> <file>...
+	if len(os.Args) >= 4 && os.Args[1] == "card-images-import" {
+		n, err := server.ImportCardImages(ctx, st, cfg.ImageDir, os.Args[2], os.Args[3:])
+		fmt.Printf("added %d pictures\n", n)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "card-images-import: %v\n", err)
+			os.Exit(1)
+		}
 		return
 	}
 	// Operator command: api queue-import <file.json> (array of {term, kind, context, suggestions})

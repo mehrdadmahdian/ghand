@@ -23,6 +23,19 @@ async function request(method, path, body) {
   return data
 }
 
+// upload sends a multipart form (files); the browser sets the boundary header.
+async function upload(path, fields) {
+  const form = new FormData()
+  for (const [k, v] of Object.entries(fields)) form.append(k, v)
+  const res = await fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'ghande' }, body: form })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError(res.status, data.error || (res.status === 413 ? 'فایل خیلی بزرگ است' : 'خطایی رخ داد'), data)
+  return data
+}
+
+// Library pictures come in three sizes: sm (thumbnail), md (1080), lg (2400).
+export const cardImageURL = (img, size = 'lg') => `/api/card-images/${img.key}-${size}.jpg`
+
 export const api = {
   me: () => request('GET', '/auth/me'),
   providers: () => request('GET', '/auth/providers'),
@@ -48,7 +61,8 @@ export const api = {
   markRead: (ids = []) => request('POST', '/notifications/read', { ids }),
   notifyPrefs: () => request('GET', '/me/notify'),
   setNotifyPrefs: (prefs) => request('PUT', '/me/notify', { prefs }),
-  cardStyle: (id, color, pattern) => request('PUT', `/words/${id}/card`, { color, pattern }),
+  cardStyle: (id, color, pattern, image = null) => request('PUT', `/words/${id}/card`, { color, pattern, image }),
+  cardImages: () => request('GET', '/card-images'),
   report: (id, b) => request('POST', `/words/${id}/report`, b),
   comments: (id) => request('GET', `/words/${id}/comments`),
   comment: (id, body, parentId) => request('POST', `/words/${id}/comments`, { body, parentId: parentId || null }),
@@ -96,6 +110,11 @@ export const api = {
     queuePublish: (id) => request('POST', `/admin/queue/${id}/publish`),
     queueFront: (id) => request('POST', `/admin/queue/${id}/front`),
     queueRemove: (id) => request('DELETE', `/admin/queue/${id}`),
+    cardImages: () => request('GET', '/admin/card-images'),
+    uploadCardImage: (file, { title = '', category = '', tags = '' } = {}) => upload('/admin/card-images', { file, title, category, tags }),
+    editCardImage: (id, b) => request('PATCH', `/admin/card-images/${id}`, b),
+    orderCardImages: (ids) => request('PUT', '/admin/card-images/order', { ids }),
+    deleteCardImage: (id) => request('DELETE', `/admin/card-images/${id}`),
   },
 }
 
@@ -111,6 +130,7 @@ export const PERMISSIONS = {
   'users.manage': 'مسدودکردن، ویرایش و حذف کاربرها',
   'queue.manage': 'صف انتشار و تعداد روزانه',
   'messages.read': 'خواندن پیام‌های تماس',
+  'images.manage': 'کتابخانه‌ی تصویرهای کارت',
 }
 
 export const NOTE_KINDS = {

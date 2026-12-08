@@ -35,6 +35,10 @@ services:
       SMTP_PASS: ${SMTP_PASS:-}
       MAIL_FROM: ${MAIL_FROM:-}
       DIGEST_EVERY: ${DIGEST_EVERY:-24h}
+      IMAGE_DIR: /data/images
+    volumes:
+      # Share-card picture library (uploads). Back it up together with pgdata.
+      - cardimages:/data/images
     read_only: true
     security_opt: ["no-new-privileges:true"]
 
@@ -47,3 +51,4 @@ services:
 
 volumes:
   pgdata:
+  cardimages:

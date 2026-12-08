@@ -16,6 +16,7 @@ var Permissions = []string{
 	"users.manage",         // block, sign out, edit profiles, delete votes, delete accounts
 	"queue.manage",         // publishing queue and its pace
 	"messages.read",        // contact messages
+	"images.manage",        // share-card picture library
 }
 
 func ValidPermission(p string) bool {

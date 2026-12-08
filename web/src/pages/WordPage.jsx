@@ -418,7 +418,7 @@ export default function WordPage() {
 
       {sharing && (
         <ShareSheet word={word} onClose={() => setSharing(false)}
-          onStyleSaved={(cardColor, cardPattern) => setWord((w) => ({ ...w, cardColor, cardPattern }))} />
+          onStyleSaved={(cardColor, cardPattern, cardImage) => setWord((w) => ({ ...w, cardColor, cardPattern, cardImage }))} />
       )}
       {reporting && <ReportDialog word={word} target={reporting} onClose={() => setReporting(null)} />}
     </div>

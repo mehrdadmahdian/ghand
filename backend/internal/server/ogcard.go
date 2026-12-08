@@ -13,9 +13,11 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"image/jpeg"
 	"image/png"
 	"net/http"
 	"net/url"
+	"os"
 	"sync"
 	"unicode"
 
@@ -24,6 +26,7 @@ import (
 	ot "github.com/go-text/typesetting/font/opentype"
 	"github.com/go-text/typesetting/language"
 	"github.com/go-text/typesetting/shaping"
+	xdraw "golang.org/x/image/draw"
 	"golang.org/x/image/math/fixed"
 	"golang.org/x/image/vector"
 
@@ -212,13 +215,23 @@ func withAlpha(c color.RGBA, a uint8) color.NRGBA { return color.NRGBA{c.R, c.G,
 
 const ogW, ogH = 1200, 630
 
-func renderOGCard(w *store.Word, origin string) ([]byte, error) {
+// ogPhoto is a library picture used as the card's ground.
+type ogPhoto struct {
+	img            image.Image
+	tone           string // "dark" (light text) or "light"
+	focusX, focusY float64
+}
+
+func renderOGCard(w *store.Word, origin string, photo *ogPhoto) ([]byte, error) {
 	if err := loadFaces(); err != nil {
 		return nil, err
 	}
 	t := themeFor(w.CardColor)
 	img := image.NewRGBA(image.Rect(0, 0, ogW, ogH))
 	draw.Draw(img, img.Bounds(), image.NewUniform(t.bg), image.Point{}, draw.Src)
+	if photo != nil {
+		t = drawPhotoGround(img, photo)
+	}
 
 	pad := 64.0
 	right := ogW - pad
@@ -271,6 +284,42 @@ func renderOGCard(w *store.Word, origin string) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// drawPhotoGround covers dst with the picture (cropped around its focus
+// point), lays a scrim over it so text reads, and returns matching colours.
+func drawPhotoGround(dst *image.RGBA, p *ogPhoto) cardTheme {
+	coverInto(dst, p.img, p.focusX, p.focusY)
+	b := dst.Bounds()
+	light := p.tone == "light"
+	for y := 0; y < b.Dy(); y++ {
+		// Stronger towards the bottom, where the words sit.
+		a := 0.42 + 0.3*float64(y)/float64(b.Dy())
+		var c color.NRGBA
+		if light {
+			c = color.NRGBA{250, 248, 243, uint8(a * 0.85 * 255)}
+		} else {
+			c = color.NRGBA{18, 16, 13, uint8(a * 255)}
+		}
+		draw.Draw(dst, image.Rect(0, y, b.Dx(), y+1), image.NewUniform(c), image.Point{}, draw.Over)
+	}
+	if light {
+		return cardTheme{fg: rgb("#1c1a16", 255), soft: rgb("#3a352f", 255), accent: rgb("#b8432a", 255), mark: rgb("#1c1a16", 255), markFg: rgb("#f2ede3", 255)}
+	}
+	return cardTheme{fg: rgb("#ffffff", 255), soft: rgb("#ece6da", 255), accent: rgb("#e28060", 255), mark: rgb("#f2ede3", 255), markFg: rgb("#1c1a16", 255)}
+}
+
+// coverInto scales src to cover dst, keeping the focus point (0..1) in view.
+func coverInto(dst *image.RGBA, src image.Image, fx, fy float64) {
+	sb, db := src.Bounds(), dst.Bounds()
+	scale := max(float64(db.Dx())/float64(sb.Dx()), float64(db.Dy())/float64(sb.Dy()))
+	cw, ch := float64(db.Dx())/scale, float64(db.Dy())/scale // crop size in source pixels
+	x0 := clamp(fx*float64(sb.Dx())-cw/2, 0, float64(sb.Dx())-cw)
+	y0 := clamp(fy*float64(sb.Dy())-ch/2, 0, float64(sb.Dy())-ch)
+	crop := image.Rect(sb.Min.X+int(x0), sb.Min.Y+int(y0), sb.Min.X+int(x0+cw), sb.Min.Y+int(y0+ch))
+	xdraw.ApproxBiLinear.Scale(dst, db, src, crop, draw.Src, nil)
+}
+
+func clamp(v, lo, hi float64) float64 { return max(lo, min(v, hi)) }
+
 // handleOGImage serves the word's card as PNG for link previews.
 func (s *Server) handleOGImage(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
@@ -288,13 +337,18 @@ func (s *Server) handleOGImage(w http.ResponseWriter, r *http.Request) {
 	if word.Top != nil {
 		top = word.Top.Text
 	}
-	sum := sha256.Sum256([]byte(fmt.Sprintf("v1|%s|%s|%s|%s", word.Term, top, word.CardColor, s.cfg.AppOrigin)))
+	photo := s.ogPhotoFor(r, word)
+	photoKey := ""
+	if photo != nil {
+		photoKey = fmt.Sprintf("%v|%s|%.3f|%.3f", *word.CardImage, photo.tone, photo.focusX, photo.focusY)
+	}
+	sum := sha256.Sum256([]byte(fmt.Sprintf("v2|%s|%s|%s|%s|%s", word.Term, top, word.CardColor, photoKey, s.cfg.AppOrigin)))
 	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(304)
 		return
 	}
-	b, err := renderOGCard(word, s.cfg.AppOrigin)
+	b, err := renderOGCard(word, s.cfg.AppOrigin, photo)
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -305,4 +359,25 @@ func (s *Server) handleOGImage(w http.ResponseWriter, r *http.Request) {
 	h.Set("ETag", etag)
 	h.Set("Content-Security-Policy", "default-src 'none'")
 	w.Write(b)
+}
+
+// ogPhotoFor loads the word's library picture (medium size), if it has one.
+func (s *Server) ogPhotoFor(r *http.Request, word *store.Word) *ogPhoto {
+	if word.CardImage == nil || s.cfg.ImageDir == "" {
+		return nil
+	}
+	ci, err := s.st.CardImageByID(r.Context(), *word.CardImage)
+	if err != nil || ci.Hidden {
+		return nil
+	}
+	f, err := os.Open(s.imagePath(ci.Key, "md"))
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	img, err := jpeg.Decode(f)
+	if err != nil {
+		return nil
+	}
+	return &ogPhoto{img: img, tone: ci.Tone, focusX: float64(ci.FocusX), focusY: float64(ci.FocusY)}
 }

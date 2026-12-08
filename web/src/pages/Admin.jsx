@@ -4,6 +4,7 @@ import { api, can, faNum, PERMISSIONS, REPORT_REASONS, timeAgo } from '../api'
 import { useAuth } from '../auth'
 import { Avatar, KindBadge } from '../components/ui'
 import { THEMES, ThemePicker, useTheme } from '../theme'
+import AdminImages from './AdminImages'
 
 // Each tab shows only to people who hold its permission; `super` tabs are for the CLI-made admin.
 const TABS = [
@@ -13,6 +14,7 @@ const TABS = [
   { key: 'users', label: 'کاربرها', perm: 'users.view' },
   { key: 'words', label: 'واژه‌ها', perm: 'words.moderate' },
   { key: 'messages', label: 'پیام‌ها', perm: 'messages.read' },
+  { key: 'images', label: 'تصویرهای کارت', perm: 'images.manage' },
   { key: 'roles', label: 'نقش‌ها', super: true },
   { key: 'look', label: 'ظاهر', super: true },
   { key: 'log', label: 'گزارش کارها', super: true },
@@ -404,7 +406,7 @@ const LOG_LABELS = {
   'suggestion.official': 'پیشنهاد را رسمی کرد', 'suggestion.unofficial': 'پیشنهاد را از رسمی درآورد',
   'role.create': 'نقش ساخت', 'role.update': 'نقش را ویرایش کرد', 'role.delete': 'نقش را حذف کرد',
   'queue.publish': 'از صف منتشر کرد', 'queue.front': 'در صف جلو انداخت', 'queue.remove': 'از صف برداشت',
-  'queue.add': 'به صف اضافه کرد', 'queue.pace': 'تعداد انتشار روزانه را عوض کرد', 'site.theme': 'طرح رنگی پیش‌فرض را عوض کرد',
+  'queue.add': 'به صف اضافه کرد', 'image.upload': 'تصویر کارت اضافه کرد', 'image.edit': 'تصویر کارت را ویرایش کرد', 'image.order': 'ترتیب تصویرهای کارت را عوض کرد', 'image.delete': 'تصویر کارت را پاک کرد', 'queue.pace': 'تعداد انتشار روزانه را عوض کرد', 'site.theme': 'طرح رنگی پیش‌فرض را عوض کرد',
 }
 
 const faId = (n) => new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(n)
@@ -414,7 +416,7 @@ function Log() {
   const target = (e) => {
     if (!e.targetId) return null
     if (e.targetType === 'word') return <Link to={`/w/${e.targetId}`}>واژه‌ی {faId(e.targetId)}</Link>
-    return <span>{{ user: 'کاربر', suggestion: 'پیشنهاد', report: 'گزارش', role: 'نقش', comment: 'نوشته', note: 'شعر/نقل‌قول' }[e.targetType] || e.targetType} {faId(e.targetId)}</span>
+    return <span>{{ user: 'کاربر', suggestion: 'پیشنهاد', report: 'گزارش', role: 'نقش', comment: 'نوشته', note: 'شعر/نقل‌قول', image: 'تصویر' }[e.targetType] || e.targetType} {faId(e.targetId)}</span>
   }
   return (
     <>
@@ -581,7 +583,7 @@ export default function Admin() {
   if (user === undefined) return null
   if (!user?.isAdmin) return <div className="empty">این صفحه پیدا نشد.</div>
   const tabs = TABS.filter((t) => (t.super ? user.isSuperAdmin : !t.perm || can(user, t.perm)))
-  const Panel = { overview: Overview, queue: Queue, reports: Reports, users: Users, words: Words, messages: Messages, roles: Roles, look: Look, log: Log }[tab]
+  const Panel = { overview: Overview, queue: Queue, reports: Reports, users: Users, words: Words, messages: Messages, images: AdminImages, roles: Roles, look: Look, log: Log }[tab]
   return (
     <div className="admin">
       <h1 className="page-title">مدیریت</h1>
