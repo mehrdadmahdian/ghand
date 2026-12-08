@@ -30,6 +30,8 @@ export const api = {
   login: (b) => request('POST', '/auth/login', b),
   logout: () => request('POST', '/auth/logout'),
   stats: () => request('GET', '/stats'),
+  site: () => request('GET', '/site'),
+  setTheme: (theme) => request('PUT', '/me/theme', { theme }),
   words: ({ sort = 'top', q = '', offset = 0, kind = '' } = {}) =>
     request('GET', `/words?sort=${sort}&kind=${kind}&q=${encodeURIComponent(q)}&offset=${offset}`),
   word: (id) => request('GET', `/words/${id}`),
@@ -69,6 +71,7 @@ export const api = {
     createRole: (b) => request('POST', '/admin/roles', b),
     updateRole: (id, b) => request('PUT', `/admin/roles/${id}`, b),
     deleteRole: (id) => request('DELETE', `/admin/roles/${id}`),
+    siteTheme: (theme) => request('PUT', '/admin/site/theme', { theme }),
     log: (offset = 0) => request('GET', `/admin/log?offset=${offset}`),
     words: (q = '') => request('GET', `/admin/words?q=${encodeURIComponent(q)}`),
     hideWord: (id, hidden) => request('POST', `/admin/words/${id}/hide`, { hidden }),

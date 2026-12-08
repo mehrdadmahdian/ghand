@@ -23,6 +23,7 @@ type User struct {
 	Role          string     `json:"-"`
 	BlockedAt     *time.Time `json:"-"`
 	RoleID        *int64     `json:"-"`
+	Theme         string     `json:"-"` // colour theme the person picked; '' = site default
 	// Filled from the user's staff role by LoadPermissions.
 	RoleName    string   `json:"-"`
 	Permissions []string `json:"-"`
@@ -52,11 +53,11 @@ func (u *User) Can(perm string) bool {
 
 func (u *User) IsBlocked() bool { return u != nil && u.BlockedAt != nil }
 
-const userCols = `id, email, email_verified, password_hash, google_sub, username, display_name, bio, avatar_url, created_at, role, blocked_at, role_id`
+const userCols = `id, email, email_verified, password_hash, google_sub, username, display_name, bio, avatar_url, created_at, role, blocked_at, role_id, theme`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	u := &User{}
-	err := row.Scan(&u.ID, &u.Email, &u.EmailVerified, &u.PasswordHash, &u.GoogleSub, &u.Username, &u.DisplayName, &u.Bio, &u.AvatarURL, &u.CreatedAt, &u.Role, &u.BlockedAt, &u.RoleID)
+	err := row.Scan(&u.ID, &u.Email, &u.EmailVerified, &u.PasswordHash, &u.GoogleSub, &u.Username, &u.DisplayName, &u.Bio, &u.AvatarURL, &u.CreatedAt, &u.Role, &u.BlockedAt, &u.RoleID, &u.Theme)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -200,4 +201,10 @@ func (s *Store) MakeAdmin(ctx context.Context, email string) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// SetTheme stores the person's colour theme ('' = follow the site default).
+func (s *Store) SetTheme(ctx context.Context, id int64, theme string) error {
+	_, err := s.DB.Exec(ctx, `UPDATE users SET theme=$2 WHERE id=$1`, id, theme)
+	return err
 }

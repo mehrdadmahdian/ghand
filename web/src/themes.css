@@ -1,0 +1,101 @@
+/* ─────────────────────────────────────────────────────────────
+   Colour themes. <html data-theme="…"> picks one; the site default is
+   set by the super admin and anyone can override it for themselves.
+   Keys name a family (blue, green), not a shade.
+   ───────────────────────────────────────────────────────────── */
+
+/* ── Blue: lapis with a thread of gold ───────────────────── */
+:root[data-theme="blue"] {
+  --paper: #ffffff;
+  --paper-2: #edf1fb;
+  --ink: #0b1a3f;
+  --ink-2: #2a3a60;
+  --muted: #66739a;
+  --rule: rgba(11, 26, 63, 0.13);
+  --rule-strong: #0b1a3f;
+  --line-2: rgba(11, 26, 63, 0.2);
+  --surface-solid: #ffffff;
+  --accent: #1f4aa8;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(31, 74, 168, 0.1);
+  --gold: #e2b33c;
+  --tile-deep: #163a8c;
+  color-scheme: light;
+}
+[data-theme="blue"] .topbar { border-bottom: 3px solid var(--accent); }
+[data-theme="blue"] .logo-mark { background: var(--accent); color: #fff; }
+[data-theme="blue"] .btn-primary, [data-theme="blue"] .btn-light { background: var(--accent); color: #fff; }
+[data-theme="blue"] .btn-primary:hover:not(:disabled) { background: var(--ink); }
+[data-theme="blue"] .hm-search { border: 2px solid var(--accent); }
+[data-theme="blue"] .tile-badge.hot { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+[data-theme="blue"] .tile-xl { background: var(--tile-deep); border-color: var(--tile-deep); color: #fff; }
+[data-theme="blue"] .tile-xl .tile-term,
+[data-theme="blue"] .tile-xl .tile-meta,
+[data-theme="blue"] .tile-xl .tile-rest b { color: rgba(255, 255, 255, 0.7); }
+[data-theme="blue"] .tile-xl .tile-pct { color: var(--gold); }
+[data-theme="blue"] .tile-xl .tile-badge.hot { color: var(--ink); }
+[data-theme="blue"] .tile-xl .tile-rest i { background: rgba(255, 255, 255, 0.2); }
+[data-theme="blue"] .tile-xl:hover { border-color: var(--gold); }
+
+/* ── Green: white, forest green and pistachio, softer corners ── */
+:root[data-theme="green"] {
+  --paper: #ffffff;
+  --paper-2: #eef6e8;
+  --ink: #0f1a12;
+  --ink-2: #2f3b32;
+  --muted: #738077;
+  --rule: rgba(15, 26, 18, 0.11);
+  --rule-strong: #0f1a12;
+  --line-2: rgba(15, 26, 18, 0.2);
+  --surface-solid: #ffffff;
+  --accent: #1e8a3c;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(30, 138, 60, 0.1);
+  --forest: #0f3d1f;
+  --pistachio: #b6f36a;
+  --radius: 12px;
+  --radius-sm: 8px;
+  color-scheme: light;
+}
+[data-theme="green"] .logo-mark { background: var(--accent); color: #fff; border-radius: 50%; }
+[data-theme="green"] .btn,
+[data-theme="green"] .input,
+[data-theme="green"] .hm-search,
+[data-theme="green"] .vpair-btn,
+[data-theme="green"] .hm-kinds button { border-radius: 999px; }
+[data-theme="green"] .btn-primary, [data-theme="green"] .btn-light { background: var(--forest); color: #fff; }
+[data-theme="green"] .btn-primary:hover:not(:disabled) { background: var(--accent); }
+[data-theme="green"] .hm-search { padding: 0 26px; }
+[data-theme="green"] .hm-kinds button.on,
+[data-theme="green"] .hm-view button.on { background: var(--forest); }
+[data-theme="green"] .tile { border-radius: 12px; }
+[data-theme="green"] .tile-badge.hot { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="green"] .tile-xl { background: var(--forest); border-color: var(--forest); color: #fff; }
+[data-theme="green"] .tile-xl .tile-term,
+[data-theme="green"] .tile-xl .tile-meta,
+[data-theme="green"] .tile-xl .tile-rest b { color: rgba(255, 255, 255, 0.68); }
+[data-theme="green"] .tile-xl .tile-pct { color: var(--pistachio); }
+[data-theme="green"] .tile-xl .tile-badge.hot { background: var(--pistachio); border-color: var(--pistachio); color: var(--forest); }
+[data-theme="green"] .tile-xl .tile-rest i { background: rgba(255, 255, 255, 0.2); }
+[data-theme="green"] .tile-xl:hover { border-color: var(--pistachio); }
+[data-theme="green"] .wp-bar { height: 8px; border-radius: 9px; overflow: hidden; }
+[data-theme="green"] .wp-bar span { border-radius: 9px; }
+
+/* Shared */
+[data-theme] .bottombar { background: var(--paper); }
+[data-theme] .kind-coin { color: var(--accent); }
+
+/* Theme picker (footer, settings, admin) */
+.theme-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.theme-opt { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px 6px 10px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); color: var(--ink); font-weight: 600; font-size: .92rem; background: var(--surface-solid); }
+.theme-opt:hover { border-color: var(--ink); }
+.theme-opt.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.theme-sw { display: inline-flex; border-radius: 50%; overflow: hidden; width: 22px; height: 22px; outline: 1px solid var(--rule); flex: none; }
+.theme-sw i { flex: 1; }
+.theme-sw.default { background: conic-gradient(#1f4aa8 0 50%, #1e8a3c 0); }
+.footer-theme { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; }
+.footer-theme .theme-opt { min-height: 36px; padding: 4px 6px; border-radius: 999px; gap: 0; }
+.footer-theme .theme-opt span:not(.theme-sw) { display: none; }
+.footer-side { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+.admin-look { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.admin-look .section-title, .admin-look p { margin: 0; }
