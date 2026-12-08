@@ -7,22 +7,22 @@ import { faNum } from '../api'
 
 // Card backgrounds: flat colours and a few quiet geometric patterns, all drawn
 // on the canvas (no photos). `dark` decides the text colours.
-const TILE = '#0E7C78'
-const PAPER = '#EEEBE4'
-const INK = '#141414'
+const RED = '#B8432A'
+const PAPER = '#F2EDE3'
+const INK = '#1C1A16'
 
 function fill(ctx, w, h, c) { ctx.fillStyle = c; ctx.fillRect(0, 0, w, h) }
 
 export const BACKGROUNDS = [
   { key: 'paper', label: 'کاغذی', dark: false, draw: (ctx, w, h) => fill(ctx, w, h, PAPER) },
   { key: 'ink', label: 'مشکی', dark: true, draw: (ctx, w, h) => fill(ctx, w, h, INK) },
-  { key: 'tile', label: 'فیروزه‌ای', dark: true, tile: true, draw: (ctx, w, h) => fill(ctx, w, h, TILE) },
+  { key: 'red', label: 'قرمز', dark: true, tile: true, draw: (ctx, w, h) => fill(ctx, w, h, RED) },
   {
     key: 'arcs', label: 'کمان‌ها', dark: false,
     draw: (ctx, w, h) => {
       fill(ctx, w, h, PAPER)
       const r0 = Math.max(w, h)
-      ctx.strokeStyle = TILE
+      ctx.strokeStyle = RED
       ctx.lineWidth = Math.max(3, w / 300)
       for (let i = 1; i <= 14; i++) {
         ctx.globalAlpha = 0.5 - i * 0.025
@@ -36,11 +36,11 @@ export const BACKGROUNDS = [
     draw: (ctx, w, h) => {
       fill(ctx, w, h, INK)
       const u = Math.min(w, h) / 6
-      ctx.fillStyle = TILE
+      ctx.fillStyle = RED
       ctx.beginPath(); ctx.arc(u * 1.5, u * 2.5, u * 1.1, 0, Math.PI * 2); ctx.fill()
-      ctx.fillStyle = '#2b2b2b'
+      ctx.fillStyle = '#2e2a24'
       ctx.fillRect(u * 2.6, u * 1.3, u * 1.2, u * 2.3)
-      ctx.fillStyle = 'rgba(14,124,120,0.35)'
+      ctx.fillStyle = 'rgba(184,67,42,0.35)'
       ctx.fillRect(0, u * 3.6, u * 2.6, u * 0.4)
     },
   },
@@ -49,7 +49,7 @@ export const BACKGROUNDS = [
     draw: (ctx, w, h) => {
       fill(ctx, w, h, PAPER)
       const step = Math.round(Math.min(w, h) / 18)
-      ctx.fillStyle = 'rgba(14,124,120,0.35)'
+      ctx.fillStyle = 'rgba(184,67,42,0.35)'
       for (let y = step; y < h; y += step) for (let x = step; x < w; x += step) {
         ctx.beginPath(); ctx.arc(x, y, Math.max(2, step / 18), 0, Math.PI * 2); ctx.fill()
       }
@@ -124,7 +124,7 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
 
   // Brand
   const logo = wide ? 56 : 64
-  drawMark(ctx, right - logo, pad - 6, logo, bg.tile ? '#fff' : TILE, bg.tile ? TILE : '#fff')
+  drawMark(ctx, right - logo, pad - 6, logo, bg.dark ? PAPER : INK, bg.dark ? (bg.tile ? RED : INK) : PAPER)
   ctx.fillStyle = fg
   ctx.font = `800 ${wide ? 34 : 38}px ${FONT}`
   ctx.fillText('قند پارسی', right - logo - 16, pad + logo * 0.62)
@@ -178,7 +178,7 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
   if (top) {
     const size = fitFont(ctx, top.text, 900, wide ? 150 : 170, contentW)
     const tw = ctx.measureText(top.text).width
-    ctx.fillStyle = bg.tile ? 'rgba(20,20,20,0.35)' : dark ? 'rgba(14,124,120,0.95)' : 'rgba(14,124,120,0.28)'
+    ctx.fillStyle = bg.tile ? 'rgba(28,26,22,0.35)' : dark ? 'rgba(184,67,42,0.95)' : 'rgba(184,67,42,0.22)'
     roundRect(ctx, right - tw - 20, y - size * 0.34, tw + 40, size * 0.34, 6)
     ctx.fill()
     ctx.fillStyle = fg
@@ -195,7 +195,7 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
   ctx.fillStyle = soft(0.78)
   ctx.fillText(word.term, right, y)
   const termW = ctx.measureText(word.term).width
-  ctx.strokeStyle = bg.tile ? INK : dark ? '#FF8A80' : '#B3261E'
+  ctx.strokeStyle = dark ? 'rgba(255,255,255,0.7)' : 'rgba(28,26,22,0.6)'
   ctx.lineWidth = Math.max(6, termSize / 14)
   ctx.lineCap = 'round'
   ctx.beginPath()
