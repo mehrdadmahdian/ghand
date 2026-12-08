@@ -1,7 +1,6 @@
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from './auth'
-import { ThemePicker, useTheme } from './theme'
 import { Avatar, Logo } from './components/ui'
 import Home from './pages/Home'
 import WordPage from './pages/WordPage'
@@ -82,6 +81,7 @@ function Header() {
                   <button onClick={() => go('/notifications')}>اعلان‌ها</button>
                   <button onClick={() => go('/settings')}>تنظیمات</button>
                   {user.isAdmin && <button onClick={() => go('/admin')}>مدیریت</button>}
+                  <button onClick={() => go('/rules')}>قوانین</button>
                   <button onClick={() => go('/contact')}>تماس با ما</button>
                   <button onClick={() => { setOpen(false); logout() }}>خروج</button>
                 </div>
@@ -128,16 +128,6 @@ function BottomBar() {
   )
 }
 
-function FooterTheme() {
-  const { theme, setChoice } = useTheme()
-  return (
-    <div className="footer-theme">
-      <span>طرح رنگی</span>
-      <ThemePicker value={theme} onPick={(t) => setChoice(t)} />
-    </div>
-  )
-}
-
 function Footer() {
   return (
     <footer className="footer">
@@ -152,7 +142,6 @@ function Footer() {
             <Link to="/rules">قوانین</Link>
             <Link to="/contact">تماس</Link>
           </nav>
-          <FooterTheme />
         </div>
       </div>
       <p className="footer-note">پیشنهادها و رأی‌ها مال همه است و آزادانه می‌شود از آن‌ها استفاده کرد.</p>
