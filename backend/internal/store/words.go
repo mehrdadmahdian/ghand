@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 )
 
@@ -45,6 +46,8 @@ type Word struct {
 	Suggestions     []Suggestion `json:"suggestions,omitempty"`
 	Hidden          bool         `json:"hidden,omitempty"`
 	Kind            string       `json:"kind"`
+	RecentVotes     int          `json:"recentVotes"` // votes in the last 7 days
+	Tops            []TopAlt     `json:"tops"`        // up to three leading alternatives
 }
 
 func author(username, name, avatar *string) *Author {
@@ -77,7 +80,13 @@ SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind,
        u.username, u.display_name, u.avatar_url,
        (SELECT count(*) FROM suggestions s WHERE s.word_id = w.id) AS sugg_count,
        (SELECT count(*) FROM votes v JOIN suggestions s ON s.id = v.suggestion_id WHERE s.word_id = w.id) AS vote_count,
-       top.text, top.score
+       top.text, top.score,
+       (SELECT count(*) FROM votes v JOIN suggestions s ON s.id = v.suggestion_id WHERE s.word_id = w.id AND v.created_at > now() - interval '7 days') AS recent_votes,
+       (SELECT COALESCE(json_agg(json_build_object('text', t.text, 'score', t.score)), '[]'::json) FROM (
+            SELECT s.text, COALESCE(SUM(v.value), 0)::int AS score
+            FROM suggestions s LEFT JOIN votes v ON v.suggestion_id = s.id
+            WHERE s.word_id = w.id GROUP BY s.id
+            ORDER BY score DESC, s.is_official DESC, s.created_at ASC LIMIT 3) t) AS tops
 FROM words w
 LEFT JOIN users u ON u.id = w.created_by
 LEFT JOIN LATERAL (
@@ -95,6 +104,9 @@ func (s *Store) ListWords(ctx context.Context, o ListOpts) ([]Word, error) {
 	switch o.Sort {
 	case "top":
 		order = "vote_count DESC, w.created_at DESC"
+	case "hot":
+		// Most voted on lately, then overall.
+		order = "recent_votes DESC, vote_count DESC, w.created_at DESC"
 	case "open":
 		// Referendums that still need voices: few votes first.
 		order = "vote_count ASC, w.created_at DESC"
@@ -116,9 +128,11 @@ ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 		var w Word
 		var un, dn, av, topText *string
 		var topScore *int
-		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore); err != nil {
+		var tops []byte
+		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops); err != nil {
 			return nil, err
 		}
+		json.Unmarshal(tops, &w.Tops)
 		w.Author = author(un, dn, av)
 		if topText != nil {
 			w.Top = &TopAlt{Text: *topText, Score: *topScore}
@@ -134,13 +148,15 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 	var w Word
 	var un, dn, av, topText *string
 	var topScore *int
-	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore)
+	var tops []byte
+	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops)
 	if err != nil {
 		return nil, notFound(err)
 	}
 	if w.Hidden && !includeHidden {
 		return nil, ErrNotFound
 	}
+	json.Unmarshal(tops, &w.Tops)
 	w.Author = author(un, dn, av)
 	if topText != nil {
 		w.Top = &TopAlt{Text: *topText, Score: *topScore}
