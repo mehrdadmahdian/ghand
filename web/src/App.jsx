@@ -81,6 +81,7 @@ function Header() {
                   <button onClick={() => go('/notifications')}>اعلان‌ها</button>
                   <button onClick={() => go('/settings')}>تنظیمات</button>
                   {user.isAdmin && <button onClick={() => go('/admin')}>مدیریت</button>}
+                  <button onClick={() => go('/rules')}>قوانین</button>
                   <button onClick={() => go('/contact')}>تماس با ما</button>
                   <button onClick={() => { setOpen(false); logout() }}>خروج</button>
                 </div>
