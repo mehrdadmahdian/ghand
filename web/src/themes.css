@@ -93,9 +93,6 @@
 .theme-sw { display: inline-flex; border-radius: 50%; overflow: hidden; width: 22px; height: 22px; outline: 1px solid var(--rule); flex: none; }
 .theme-sw i { flex: 1; }
 .theme-sw.default { background: conic-gradient(#1f4aa8 0 50%, #1e8a3c 0); }
-.footer-theme { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .85rem; }
-.footer-theme .theme-opt { min-height: 36px; padding: 4px 6px; border-radius: 999px; gap: 0; }
-.footer-theme .theme-opt span:not(.theme-sw) { display: none; }
 .footer-side { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
 .admin-look { padding: 20px; display: flex; flex-direction: column; gap: 12px; }
 .admin-look .section-title, .admin-look p { margin: 0; }

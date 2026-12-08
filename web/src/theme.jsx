@@ -8,7 +8,6 @@ export const THEMES = {
   green: { label: 'سبز پسته‌ای', swatch: ['#0f3d1f', '#b6f36a'], bar: '#ffffff' },
 }
 const FALLBACK = 'blue'
-const CHOICE_KEY = 'theme' // a guest's own pick
 const LAST_KEY = 'theme-last' // what was shown last, for the first paint (see index.html)
 
 const read = (k) => { try { return localStorage.getItem(k) || '' } catch { return '' } }
@@ -25,25 +24,20 @@ const ThemeCtx = createContext(null)
 export function ThemeProvider({ children }) {
   const { user, setUser } = useAuth()
   const [site, setSite] = useState(null) // the admin's default, once loaded
-  const [guestChoice, setGuestChoice] = useState(read(CHOICE_KEY))
 
   useEffect(() => { api.site().then((d) => setSite(THEMES[d.theme] ? d.theme : FALLBACK)).catch(() => setSite(FALLBACK)) }, [])
 
-  // Signed in: the account's pick wins. Guest: the pick saved in this browser.
-  const choice = user ? (THEMES[user.theme] ? user.theme : '') : (THEMES[guestChoice] ? guestChoice : '')
+  // Signed in: the account's pick (from settings) wins. Guests always see the admin's default.
+  const choice = user && THEMES[user.theme] ? user.theme : ''
   const last = read(LAST_KEY)
   const theme = choice || site || (THEMES[last] ? last : FALLBACK)
 
   useEffect(() => { if (user !== undefined) apply(theme) }, [theme, user])
 
   const setChoice = useCallback(async (t) => {
-    if (user) {
-      setUser({ ...user, theme: t })
-      await api.setTheme(t)
-    } else {
-      write(CHOICE_KEY, t)
-      setGuestChoice(t)
-    }
+    if (!user) return
+    setUser({ ...user, theme: t })
+    await api.setTheme(t)
   }, [user, setUser])
 
   const setSiteTheme = useCallback(async (t) => {
