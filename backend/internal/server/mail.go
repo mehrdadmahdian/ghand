@@ -118,21 +118,21 @@ func (s *Server) sendDigests(ctx context.Context, every time.Duration) {
 			continue // nothing new; try again next round
 		}
 		var b strings.Builder
-		b.WriteString("سلام!\n\nاین واژه‌ها تازه اومدن وسط و هنوز رأی کم دارن:\n\n")
+		b.WriteString("سلام،\n\nاین واژه‌ها تازه طرح شده‌اند و به رأی نیاز دارند:\n\n")
 		for _, w := range words {
-			kind := "دنبال معادلش هستیم"
+			kind := "معادل‌یابی"
 			if w.Kind == "coin" {
-				kind = "باید براش واژه بسازیم"
+				kind = "واژه‌سازی"
 			}
 			fmt.Fprintf(&b, "• %s (%s)\n  %s/w/%d\n\n", w.Term, kind, s.cfg.AppOrigin, w.ID)
 		}
 		unsub := fmt.Sprintf("%s/unsubscribe?token=%s", s.cfg.AppOrigin, sub.Token)
-		fmt.Fprintf(&b, "یه سر بزن و رأیت رو بده 🙂\n\n—\nقند پارسی\nنمی‌خوای دیگه این ایمیل‌ها رو بگیری؟ %s\n", unsub)
+		fmt.Fprintf(&b, "—\nقند پارسی\nلغو خبرنامه: %s\n", unsub)
 		headers := map[string]string{
 			"List-Unsubscribe":      fmt.Sprintf("<%s/api/unsubscribe?token=%s>", s.cfg.AppOrigin, sub.Token),
 			"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
 		}
-		subject := fmt.Sprintf("%s واژه‌ی تازه منتظر رأی توست", faDigits(len(words)))
+		subject := fmt.Sprintf("%s واژه‌ی تازه برای رأی", faDigits(len(words)))
 		if err := s.cfg.Mailer.Send(sub.Email, subject, b.String(), headers); err != nil {
 			slog.Error("digest send", "err", err)
 			continue

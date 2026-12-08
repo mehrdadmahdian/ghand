@@ -6,7 +6,7 @@ import { Skeleton, SubscribeBox, WordCard } from '../components/ui'
 const sorts = [
   { key: 'top', label: 'پررأی‌ترین' },
   { key: 'new', label: 'تازه‌ترین' },
-  { key: 'open', label: 'منتظر رأی' },
+  { key: 'open', label: 'نیازمند رأی' },
 ]
 const kinds = [
   { key: '', label: 'همه' },
@@ -46,51 +46,41 @@ export default function Home() {
 
   return (
     <>
-      <section className="photo-hero bleed">
-        <img className="photo-hero-img" src="/img/hafez.jpg" alt="" fetchPriority="high" />
-        <div className="photo-hero-veil" />
-        <div className="photo-hero-inner">
-          <p className="eyebrow on-photo">واژه‌یابی گروهی</p>
-          <h1>
-            می‌گن <s>معادل</s> نداریم؟
-            <br />
-            <span className="grad-light">با هم پیداش می‌کنیم.</span>
-          </h1>
-          <p className="lead">
-            اینجا کلاس ادبیات نیست. یه واژه‌ی فرنگی که هر روز می‌بینی رو بذار وسط،
-            بقیه پیشنهاد می‌دن، رأی می‌دیم و بهترینش می‌مونه.
-          </p>
-          <div className="hero-actions">
-            <Link to="/new" className="btn btn-light">یه واژه بذار وسط</Link>
-            <a href="#feed" className="btn btn-glass">ببین چی داریم</a>
-          </div>
-          {stats && (
-            <dl className="stats on-photo">
-              <div><dt>واژه</dt><dd>{faNum(stats.words)}</dd></div>
-              <div><dt>پیشنهاد</dt><dd>{faNum(stats.suggestions)}</dd></div>
-              <div><dt>رأی</dt><dd>{faNum(stats.votes)}</dd></div>
-              <div><dt>هم‌واژه</dt><dd>{faNum(stats.people)}</dd></div>
-            </dl>
-          )}
+      <section className="intro">
+        <h1>معادل فارسی واژه‌های فرنگی،<br />با پیشنهاد و رأی همه.</h1>
+        <p className="lead">
+          واژه‌ای را که هر روز به کار می‌بری ولی فارسی‌اش جا نیفتاده مطرح کن.
+          دیگران پیشنهاد می‌دهند، رأی می‌دهند و بهترین پیشنهاد بالا می‌آید.
+        </p>
+        <div className="intro-actions">
+          <Link to="/new" className="btn btn-primary">طرح یک واژه</Link>
+          <a href="#feed" className="btn btn-ghost">دیدن واژه‌ها</a>
         </div>
-        <span className="photo-credit">آرامگاه حافظ، شیراز</span>
+        {stats && (
+          <dl className="stats">
+            <div><dt>واژه</dt><dd>{faNum(stats.words)}</dd></div>
+            <div><dt>پیشنهاد</dt><dd>{faNum(stats.suggestions)}</dd></div>
+            <div><dt>رأی</dt><dd>{faNum(stats.votes)}</dd></div>
+            <div><dt>عضو</dt><dd>{faNum(stats.people)}</dd></div>
+          </dl>
+        )}
       </section>
 
       <section className="how">
         <div className="how-step">
           <span className="how-num">۱</span>
-          <h3>یه واژه بذار وسط</h3>
-          <p>«فیدبک»، «ددلاین»، «اسپویل»… هر واژه‌ای که فکر می‌کنی فارسی‌اش جا نیفتاده.</p>
+          <h3>طرح واژه</h3>
+          <p>واژه‌ی فرنگی‌ای را که فکر می‌کنی معادل خوبی ندارد، با یک جمله‌ی نمونه مطرح کن.</p>
         </div>
         <div className="how-step">
           <span className="how-num">۲</span>
-          <h3>پیشنهاد بده</h3>
-          <p>اگه معادلش هست، بگو چیه. اگه نیست، یه واژه‌ی تازه بساز. ساده و خودمونی.</p>
+          <h3>پیشنهاد</h3>
+          <p>اگر معادلی هست، آن را بنویس. اگر نیست، واژه‌ای تازه پیشنهاد کن.</p>
         </div>
         <div className="how-step">
           <span className="how-num">۳</span>
-          <h3>رأی بده و پخشش کن</h3>
-          <p>بهترین پیشنهاد بالا می‌آد. کارتش رو بفرست توی اینستا و توییتر تا جا بیفته.</p>
+          <h3>رأی</h3>
+          <p>پیشنهادها با رأی مرتب می‌شوند. کارت هر واژه را می‌توانی هم‌رسانی کنی.</p>
         </div>
       </section>
 
@@ -105,7 +95,7 @@ export default function Home() {
           </div>
           <label className="search">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path d="M10.5 4a6.5 6.5 0 015.2 10.4l4 4-1.4 1.4-4-4A6.5 6.5 0 1110.5 4zm0 2a4.5 4.5 0 100 9 4.5 4.5 0 000-9z" fill="currentColor" /></svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="دنبال چه واژه‌ای هستی؟" aria-label="جست‌وجو" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجوی واژه" aria-label="جست‌وجو" />
           </label>
         </div>
         <div className="chips-row" role="group" aria-label="نوع">
@@ -118,7 +108,7 @@ export default function Home() {
           <Skeleton rows={6} />
         ) : words.length === 0 ? (
           <div className="empty">
-            {q ? <>«{q}» هنوز اینجا نیست. <Link to="/new">تو بذارش وسط</Link>.</> : 'هنوز چیزی اینجا نیست.'}
+            {q ? <>«{q}» هنوز مطرح نشده. <Link to="/new">طرحش کن</Link>.</> : 'هنوز واژه‌ای نیست.'}
           </div>
         ) : (
           <>

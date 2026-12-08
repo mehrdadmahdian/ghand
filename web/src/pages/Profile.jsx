@@ -47,7 +47,7 @@ export default function Profile() {
           {editing ? (
             <form onSubmit={save} className="form">
               <input className="input" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} maxLength={40} required />
-              <textarea className="input" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="دو کلمه از خودت بگو" maxLength={160} rows={2} />
+              <textarea className="input" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="معرفی کوتاه" maxLength={160} rows={2} />
               {formErr && <p className="form-error">{formErr}</p>}
               <div className="row">
                 <button className="btn btn-primary btn-sm">ذخیره</button>
@@ -62,14 +62,14 @@ export default function Profile() {
               <p className="muted small">عضو از {timeAgo(user.createdAt)}</p>
               {isMe && (
                 <button className="btn btn-ghost btn-sm" onClick={() => { setForm({ displayName: user.displayName, bio: user.bio }); setEditing(true) }}>
-                  ویرایش نمایه
+                  ویرایش
                 </button>
               )}
             </>
           )}
         </div>
         <dl className="stats compact">
-          <div><dt>رأی‌گیری</dt><dd>{faNum(words.length)}</dd></div>
+          <div><dt>واژه</dt><dd>{faNum(words.length)}</dd></div>
           <div><dt>پیشنهاد</dt><dd>{faNum(suggestions.length)}</dd></div>
           <div><dt>امتیاز</dt><dd>{faNum(score)}</dd></div>
         </dl>
@@ -79,13 +79,13 @@ export default function Profile() {
 
       <div className="tabs">
         <button className={tab === 'suggestions' ? 'on' : ''} onClick={() => setTab('suggestions')}>پیشنهادها</button>
-        <button className={tab === 'words' ? 'on' : ''} onClick={() => setTab('words')}>رأی‌گیری‌ها</button>
+        <button className={tab === 'words' ? 'on' : ''} onClick={() => setTab('words')}>واژه‌ها</button>
       </div>
 
       {tab === 'words' ? (
         words.length ? (
           <div className="grid">{words.map((w) => <WordCard key={w.id} word={w} />)}</div>
-        ) : <div className="empty">هنوز واژه‌ای وسط نذاشته.</div>
+        ) : <div className="empty">هنوز واژه‌ای طرح نکرده.</div>
       ) : suggestions.length ? (
         <ol className="sugg-list">
           {suggestions.map((s) => (

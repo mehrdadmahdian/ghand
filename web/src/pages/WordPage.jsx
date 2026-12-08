@@ -23,15 +23,15 @@ function ReportDialog({ word, onClose }) {
   }
 
   return (
-    <Modal title="گزارش این رأی‌گیری" onClose={onClose}>
+    <Modal title="گزارش این واژه" onClose={onClose}>
       {sent ? (
         <div className="center-text">
-          <p>ممنون که خبر دادی 🙏 بررسی‌اش می‌کنیم.</p>
-          <button className="btn btn-primary" onClick={onClose}>باشه</button>
+          <p>گزارش ثبت شد و بررسی می‌شود. ممنون.</p>
+          <button className="btn btn-primary" onClick={onClose}>بستن</button>
         </div>
       ) : (
         <form className="form" onSubmit={submit}>
-          <p className="muted">چه مشکلی داره؟</p>
+          <p className="muted">مشکل چیست؟</p>
           <div className="radio-list">
             {Object.entries(REPORT_REASONS).map(([k, label]) => (
               <label key={k} className={`radio ${reason === k ? 'on' : ''}`}>
@@ -40,9 +40,9 @@ function ReportDialog({ word, onClose }) {
               </label>
             ))}
           </div>
-          <textarea className="input" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="اگه توضیحی داری بنویس (دلخواه)" />
+          <textarea className="input" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح (اختیاری)" />
           {err && <p className="form-error">{err}</p>}
-          <button className="btn btn-primary" disabled={!reason}>بفرست</button>
+          <button className="btn btn-primary" disabled={!reason}>ثبت گزارش</button>
         </form>
       )}
     </Modal>
@@ -64,7 +64,7 @@ export default function WordPage() {
   const load = () => api.word(id).then(setWord).catch((e) => setError(e.message))
   useEffect(() => { setWord(null); load() }, [id, user?.id])
 
-  if (error) return <div className="empty">{error} <Link to="/">برگرد به خانه</Link></div>
+  if (error) return <div className="empty">{error} <Link to="/">بازگشت به صفحه‌ی اصلی</Link></div>
   if (!word) return <div className="card skeleton tall" />
 
   const suggestions = word.suggestions || []
@@ -106,17 +106,15 @@ export default function WordPage() {
   return (
     <div className="word-page">
       <section className="word-hero">
-        <img className="word-hero-img" src={coin ? '/img/saadi.jpg' : '/img/hafez-morning.jpg'} alt="" />
-        <div className="word-hero-veil" />
         <div className="word-hero-inner">
           <div className="word-hero-top">
             <KindBadge kind={word.kind} />
             {word.hidden && <span className="chip chip-hidden">پنهان از همه</span>}
           </div>
-          <p className="word-hero-q">{coin ? 'برای این چه واژه‌ای بسازیم؟' : 'به‌جای این چی بگیم؟'}</p>
+          <p className="word-hero-q">{coin ? 'برای این واژه چه معادلی بسازیم؟' : 'به‌جای این واژه چه بگوییم؟'}</p>
           <h1 className="word-title">{word.term}</h1>
           {word.context && <p className="word-hero-context">{word.context}</p>}
-          <div className="word-meta on-photo">
+          <div className="word-meta">
             {word.author ? <>از <AuthorChip author={word.author} /></> : <AuthorChip official />}
             <span className="dot" />
             <span>{timeAgo(word.createdAt)}</span>
@@ -124,15 +122,15 @@ export default function WordPage() {
             <span>{faNum(totalVotes)} رأی</span>
           </div>
           <div className="word-hero-actions">
-            <button className="btn btn-light btn-sm" onClick={() => setSharing(true)}>
+            <button className="btn btn-primary btn-sm" onClick={() => setSharing(true)}>
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path fill="currentColor" d="M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z" /></svg>
               کارت هم‌رسانی
             </button>
             {user && !user.isAdmin && (
-              <button className="btn btn-glass btn-sm" onClick={() => setReporting(true)}>گزارش</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setReporting(true)}>گزارش</button>
             )}
             {user?.isAdmin && (
-              <button className="btn btn-glass btn-sm" onClick={toggleHidden}>{word.hidden ? 'نمایش دوباره' : 'پنهان کن'}</button>
+              <button className="btn btn-ghost btn-sm" onClick={toggleHidden}>{word.hidden ? 'نمایش دوباره' : 'پنهان کن'}</button>
             )}
           </div>
         </div>
@@ -140,7 +138,7 @@ export default function WordPage() {
 
       <section>
         <h2 className="section-title">پیشنهادها <span className="count">{faNum(suggestions.length)}</span></h2>
-        {suggestions.length === 0 && <div className="empty">هنوز کسی پیشنهاد نداده. اولی تو باش!</div>}
+        {suggestions.length === 0 && <div className="empty">هنوز پیشنهادی ثبت نشده.</div>}
         <ol className="sugg-list">
           {suggestions.map((s, i) => (
             <li key={s.id} className={`card sugg ${i === 0 && s.score > 0 ? 'leader' : ''}`}>
@@ -148,7 +146,7 @@ export default function WordPage() {
               <div className="sugg-body">
                 <div className="sugg-head">
                   <span className="sugg-text">{s.text}</span>
-                  {i === 0 && s.score > 0 && <span className="chip chip-lead">جلوتر از بقیه</span>}
+                  {i === 0 && s.score > 0 && <span className="chip chip-lead">پیشتاز</span>}
                   {user?.isAdmin && <button className="link-danger" onClick={() => removeSuggestion(s)}>پاک کن</button>}
                 </div>
                 {s.note && <p className="sugg-note">{s.note}</p>}
@@ -165,17 +163,17 @@ export default function WordPage() {
       </section>
 
       <section className="card form-card">
-        <h2 className="section-title">{coin ? 'واژه‌ی تو چیه؟' : 'تو چی پیشنهاد می‌دی؟'}</h2>
+        <h2 className="section-title">{coin ? 'پیشنهاد تو' : 'پیشنهاد تو'}</h2>
         {user ? (
           <form onSubmit={submit} className="form">
-            <input className="input input-lg" value={text} onChange={(e) => setText(e.target.value)} placeholder={coin ? 'یه واژه‌ی تازه بساز…' : 'مثلاً: بازخورد'} maxLength={60} required />
-            <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="چرا این؟ یه مثال یا توضیح کوتاه (دلخواه)" maxLength={300} rows={2} />
+            <input className="input input-lg" value={text} onChange={(e) => setText(e.target.value)} placeholder={coin ? 'واژه‌ی پیشنهادی' : 'مثلاً: بازخورد'} maxLength={60} required />
+            <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح یا مثال کوتاه (اختیاری)" maxLength={300} rows={2} />
             {formErr && <p className="form-error">{formErr}</p>}
-            <button className="btn btn-primary" disabled={sending || !text.trim()}>{sending ? '…' : 'بفرست'}</button>
+            <button className="btn btn-primary" disabled={sending || !text.trim()}>{sending ? '…' : 'ثبت پیشنهاد'}</button>
           </form>
         ) : (
           <p className="muted">
-            دیدن همه‌چیز آزاده؛ برای پیشنهاد دادن و رأی دادن <Link to="/login">وارد شو</Link>.
+            برای پیشنهاد دادن و رأی دادن <Link to="/login">وارد شو</Link>.
           </p>
         )}
       </section>

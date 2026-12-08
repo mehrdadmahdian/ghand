@@ -4,17 +4,13 @@ import { createPortal } from 'react-dom'
 import { api, faNum, KINDS } from '../api'
 import { useAuth } from '../auth'
 
-export function Logo({ size = 30 }) {
-  // A sugar cube, seen in isometric.
+export function Logo({ mark = true }) {
+  // A plain tile with «ق», and the name set in the site's type.
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden className="logo">
-      <path d="M20 4 35 12.5 20 21 5 12.5Z" fill="var(--sugar-top)" />
-      <path d="M5 12.5 20 21v15L5 27.5Z" fill="var(--sugar-left)" />
-      <path d="M35 12.5 20 21v15l15-8.5Z" fill="var(--sugar-right)" />
-      <circle cx="13" cy="21" r="1.3" fill="#fff" opacity=".7" />
-      <circle cx="26" cy="26" r="1.1" fill="#fff" opacity=".6" />
-      <circle cx="21" cy="12" r="1.2" fill="#fff" opacity=".8" />
-    </svg>
+    <span className="logo">
+      {mark && <span className="logo-mark" aria-hidden>ق</span>}
+      <span className="logo-word">قند پارسی</span>
+    </span>
   )
 }
 
@@ -40,7 +36,7 @@ export function Avatar({ user, size = 40 }) {
 }
 
 export function AuthorChip({ author, official }) {
-  if (official) return <span className="chip chip-official">✦ پیشنهاد قند پارسی</span>
+  if (official) return <span className="chip chip-official">پیشنهاد اولیه</span>
   if (!author) return <span className="chip">ناشناس</span>
   return (
     <Link to={`/u/${author.username}`} className="chip chip-author">
@@ -52,7 +48,7 @@ export function AuthorChip({ author, official }) {
 
 export function KindBadge({ kind }) {
   const k = KINDS[kind] || KINDS.find
-  return <span className={`chip kind kind-${kind}`} title={k.hint}>{kind === 'coin' ? '✦' : '⌕'} {k.label}</span>
+  return <span className={`chip kind kind-${kind}`} title={k.hint}>{k.label}</span>
 }
 
 export function WordCard({ word }) {
@@ -170,23 +166,23 @@ export function SubscribeBox({ compact }) {
   return (
     <div className={`card subscribe ${compact ? 'compact' : ''}`}>
       <div className="subscribe-text">
-        <strong>{status === 'active' ? 'خبرت می‌کنیم 🙌' : 'واژه‌ی تازه که اومد، خبرت کنیم؟'}</strong>
+        <strong>{status === 'active' ? 'عضو خبرنامه هستی' : 'خبرنامه‌ی واژه‌های تازه'}</strong>
         <p className="muted">
           {status === 'active'
-            ? 'هر وقت واژه‌ی تازه‌ای منتظر رأی بود، روزی حداکثر یک ایمیل برات می‌فرستیم.'
+            ? 'وقتی واژه‌ی تازه‌ای به رأی نیاز داشته باشد، حداکثر روزی یک ایمیل می‌فرستیم.'
             : status === 'pending'
-              ? 'یه ایمیل تأیید برات فرستادیم؛ پیوندش رو باز کن تا شروع کنیم.'
-              : 'روزی حداکثر یک ایمیل، فقط وقتی واژه‌ای منتظر رأی توست. هر وقت خواستی با یک کلیک لغوش کن.'}
+              ? 'ایمیل تأیید فرستاده شد. برای شروع، پیوند داخل آن را باز کن.'
+              : 'حداکثر روزی یک ایمیل، فقط وقتی واژه‌ی تازه‌ای به رأی نیاز دارد. لغوش یک کلیک است.'}
         </p>
       </div>
       {status === 'active' ? (
-        <button className="btn btn-ghost btn-sm" onClick={unsub} disabled={busy}>دیگه نفرست</button>
+        <button className="btn btn-ghost btn-sm" onClick={unsub} disabled={busy}>لغو خبرنامه</button>
       ) : status === 'pending' ? null : user ? (
-        <button className="btn btn-primary btn-sm" onClick={sub} disabled={busy}>آره، خبرم کن</button>
+        <button className="btn btn-primary btn-sm" onClick={sub} disabled={busy}>عضو می‌شوم</button>
       ) : (
         <form className="subscribe-form" onSubmit={sub}>
           <input className="input" type="email" dir="ltr" placeholder="ایمیل" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <button className="btn btn-primary btn-sm" disabled={busy}>خبرم کن</button>
+          <button className="btn btn-primary btn-sm" disabled={busy}>عضویت</button>
         </form>
       )}
       {err && <p className="form-error">{err}</p>}
