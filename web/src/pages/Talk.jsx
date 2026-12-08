@@ -5,8 +5,8 @@ import { useAuth } from '../auth'
 import { Avatar, UpButton } from '../components/ui'
 import { More, ReportDialog } from './WordPage'
 
-// A word's discussion, on its own page so the word page stays short.
-// Comments are flat with one level of replies.
+// A word's discussion: a thread under the word, and the same thread on its
+// own page. Comments are flat with one level of replies.
 
 function Composer({ placeholder, onSend, onCancel, initial = '', autoFocus = false, submitLabel = 'بفرست' }) {
   const [body, setBody] = useState(initial)
@@ -79,45 +79,37 @@ function Comment({ c, word, user, modTalk, replying, setReplying, reload, onRepo
   )
 }
 
-export default function Talk() {
-  const { id } = useParams()
+// The thread itself: write box, comments and replies. Used on the word page
+// and on the discussion page. onCount reports the number of live comments.
+export function TalkThread({ word, onCount }) {
   const { user } = useAuth()
-  const [word, setWord] = useState(null)
   const [list, setList] = useState(null)
   const [error, setError] = useState('')
   const [replying, setReplying] = useState(null)
   const [reporting, setReporting] = useState(null)
 
-  const reload = () => api.comments(id).then((d) => setList(d.comments)).catch((e) => setError(e.message))
-  useEffect(() => {
-    setWord(null)
-    setList(null)
-    api.word(id).then(setWord).catch((e) => setError(e.message))
-    reload()
-  }, [id, user?.id])
+  const reload = () => api.comments(word.id).then((d) => setList(d.comments)).catch((e) => setError(e.message))
+  useEffect(() => { setList(null); reload() }, [word.id, user?.id])
+  useEffect(() => { if (list) onCount?.(list.filter((c) => !c.deleted).length) }, [list])
 
-  if (error) return <div className="empty">{error} <Link to="/">بازگشت به صفحه‌ی اصلی</Link></div>
-  if (!word || !list) return <div className="card skeleton tall" />
+  if (error) return <p className="form-error">{error}</p>
+  if (!list) return <div className="card skeleton" />
 
   const modTalk = can(user, 'talk.moderate')
   const tops = list.filter((c) => !c.parentId)
   const replies = (pid) => list.filter((c) => c.parentId === pid)
-  const live = list.filter((c) => !c.deleted).length
   const onVoted = (c) => setList((l) => l.map((x) => (x.id === c.id ? c : x)))
   const props = { word, user, modTalk, replying, setReplying, reload, onVoted, onReport: (c) => setReporting({ comment: c }) }
 
   return (
-    <div className="narrow-page talk">
-      <Link to={`/w/${word.id}`} className="talk-back">→ {word.term}</Link>
-      <h1 className="page-title">گفت‌وگو درباره‌ی «{word.term}»</h1>
-      <p className="muted small">{live ? `${faNum(live)} نوشته` : 'هنوز کسی چیزی ننوشته.'}</p>
-
+    <>
       {user ? (
         <Composer placeholder="نظرت درباره‌ی این واژه و پیشنهادهایش" onSend={async (body) => { await api.comment(word.id, body); reload() }} />
       ) : (
         <p className="muted">برای نوشتن در گفت‌وگو <Link to="/login">وارد شو</Link>.</p>
       )}
 
+      {tops.length === 0 && <p className="muted small talk-empty">هنوز کسی چیزی ننوشته.</p>}
       <ul className="talk-list">
         {tops.map((c) => (
           <li key={c.id}>
@@ -137,6 +129,31 @@ export default function Talk() {
         ))}
       </ul>
       {reporting && <ReportDialog word={word} target={reporting} onClose={() => setReporting(null)} />}
+    </>
+  )
+}
+
+export default function Talk() {
+  const { id } = useParams()
+  const [word, setWord] = useState(null)
+  const [count, setCount] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    setWord(null)
+    setCount(null)
+    api.word(id).then(setWord).catch((e) => setError(e.message))
+  }, [id])
+
+  if (error) return <div className="empty">{error} <Link to="/">بازگشت به صفحه‌ی اصلی</Link></div>
+  if (!word) return <div className="card skeleton tall" />
+
+  return (
+    <div className="narrow-page talk">
+      <Link to={`/w/${word.id}`} className="talk-back">→ {word.term}</Link>
+      <h1 className="page-title">گفت‌وگو درباره‌ی «{word.term}»</h1>
+      {count > 0 && <p className="muted small">{faNum(count)} نوشته</p>}
+      <TalkThread word={word} onCount={setCount} />
     </div>
   )
 }
