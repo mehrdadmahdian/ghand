@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -62,6 +63,14 @@ func main() {
 	if n, err := strconv.Atoi(env("PUBLISH_PER_DAY", "5")); err == nil && n >= 0 && n <= 100 {
 		cfg.PublishPerDay = n
 	}
+	cfg.ImageDir = env("IMAGE_DIR", "")
+	if cfg.ImageDir != "" {
+		if err := os.MkdirAll(cfg.ImageDir, 0o755); err != nil {
+			slog.Error("IMAGE_DIR", "err", err)
+		}
+	} else {
+		slog.Warn("IMAGE_DIR not set: the share-card picture library is off")
+	}
 	digestEvery, err := time.ParseDuration(env("DIGEST_EVERY", "24h"))
 	if err != nil || digestEvery < time.Minute {
 		digestEvery = 24 * time.Hour
@@ -94,6 +103,37 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("%s is now admin\n", os.Args[2])
+		return
+	}
+	// Operator command: api card-images-import <category> <file>... | <manifest.json>
+	if len(os.Args) >= 3 && os.Args[1] == "card-images-import" {
+		var items []server.ImportItem
+		if len(os.Args) == 3 && strings.HasSuffix(os.Args[2], ".json") {
+			raw, err := os.ReadFile(os.Args[2])
+			if err == nil {
+				err = json.Unmarshal(raw, &items)
+			}
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "card-images-import: %v\n", err)
+				os.Exit(1)
+			}
+			base := filepath.Dir(os.Args[2])
+			for i := range items {
+				if !filepath.IsAbs(items[i].File) {
+					items[i].File = filepath.Join(base, items[i].File)
+				}
+			}
+		} else {
+			for _, f := range os.Args[3:] {
+				items = append(items, server.ImportItem{File: f, Category: os.Args[2]})
+			}
+		}
+		n, err := server.ImportCardImages(ctx, st, cfg.ImageDir, items)
+		fmt.Printf("added %d pictures\n", n)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "card-images-import: %v\n", err)
+			os.Exit(1)
+		}
 		return
 	}
 	// Operator command: api queue-import <file.json> (array of {term, kind, context, suggestions})

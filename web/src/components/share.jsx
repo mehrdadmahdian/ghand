@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { api, can, faNum } from '../api'
+import { api, can, cardImageURL, faNum } from '../api'
 import { useAuth } from '../auth'
 
 // Shareable image cards, drawn on a <canvas> in the browser so Persian text is
@@ -281,23 +281,88 @@ export function customColor(hex) {
 // A person's own photo as the ground: covered, then darkened so text reads.
 export const PHOTO_THEME = { key: 'photo', label: 'عکس خودت', bg: INK, dark: true, line: paper, acc: lightRed }
 
-// drawBackground paints a colour (or photo) and a pattern.
+// A library picture: its tone ("dark" = light text) decides the text colour
+// and the scrim laid over it.
+export function imageTheme(img) {
+  const dark = img.tone !== 'light'
+  const k = (img.veil ?? 0.5) * 2 // 0.5 is the standard strength
+  const v = (a) => Math.min(0.92, a * k)
+  return { key: 'image', label: img.title || 'تصویر', bg: dark ? INK : PAPER, dark, line: dark ? paper : ink, acc: dark ? lightRed : red,
+    scrim: dark ? [v(0.38), v(0.72)] : [v(0.4), v(0.66)], scrimColor: dark ? '18,16,13' : '250,248,243', focusX: img.focusX, focusY: img.focusY, inset: img.inset || 0 }
+}
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+
+// drawBackground paints a colour (or photo) and a pattern. A photo is scaled
+// to cover the card, kept centred on the theme's focus point, then a scrim
+// goes over it, stronger at the bottom where the words are.
 export function drawBackground(ctx, w, h, color, pattern, photo) {
   ctx.fillStyle = color.bg
   ctx.fillRect(0, 0, w, h)
   if (photo) {
     const s = Math.max(w / photo.width, h / photo.height)
     const pw = photo.width * s, ph = photo.height * s
-    ctx.drawImage(photo, (w - pw) / 2, (h - ph) / 2, pw, ph)
+    const fx = color.focusX ?? 0.5, fy = color.focusY ?? 0.5
+    ctx.drawImage(photo, clamp(w / 2 - fx * pw, w - pw, 0), clamp(h / 2 - fy * ph, h - ph, 0), pw, ph)
+    const [a0, a1] = color.scrim || [0.45, 0.78]
+    const rgb = color.scrimColor || '18,16,13'
     const g = ctx.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0, 'rgba(18,16,13,0.45)')
-    g.addColorStop(1, 'rgba(18,16,13,0.78)')
+    g.addColorStop(0, `rgba(${rgb},${a0})`)
+    g.addColorStop(1, `rgba(${rgb},${a1})`)
     ctx.fillStyle = g
     ctx.fillRect(0, 0, w, h)
   }
   ctx.save()
   pattern.draw(ctx, w, h, color)
   ctx.restore()
+}
+
+// Library of share-card pictures, fetched once per page load.
+let libraryPromise = null
+export function loadLibrary(fresh = false) {
+  if (!libraryPromise || fresh) libraryPromise = api.cardImages().then((d) => d.images).catch(() => { libraryPromise = null; return [] })
+  return libraryPromise
+}
+
+const imageCache = new Map()
+export function loadImage(src) {
+  if (!imageCache.has(src)) {
+    imageCache.set(src, new Promise((resolve, reject) => {
+      const img = new Image()
+      img.onload = () => resolve(img)
+      img.onerror = () => { imageCache.delete(src); reject(new Error('image')) }
+      img.src = src
+    }))
+  }
+  return imageCache.get(src)
+}
+
+// LibraryPicker: the picture library grouped by category, as thumbnails.
+export function LibraryPicker({ images, value, onPick }) {
+  const cats = useMemo(() => [...new Set(images.map((i) => i.category || 'بی‌دسته'))], [images])
+  const [cat, setCat] = useState('')
+  const current = cat && cats.includes(cat) ? cat : ''
+  const shown = current ? images.filter((i) => (i.category || 'بی‌دسته') === current) : images
+  if (!images.length) return null
+  return (
+    <div className="control">
+      <span className="control-label">تصویر</span>
+      {cats.length > 1 && (
+        <div className="lib-cats" role="tablist">
+          <button type="button" className={!current ? 'on' : ''} onClick={() => setCat('')}>همه</button>
+          {cats.map((c) => <button type="button" key={c} className={c === current ? 'on' : ''} onClick={() => setCat(c)}>{c}</button>)}
+        </div>
+      )}
+      <div className="lib-picks">
+        {shown.map((i) => (
+          <button type="button" key={i.id} className={`bg-pick lib-pick ${value?.id === i.id ? 'on' : ''}`} onClick={() => onPick(value?.id === i.id ? null : i)}
+            title={i.title} aria-label={i.title || 'تصویر'} aria-pressed={value?.id === i.id}>
+            <img src={cardImageURL(i, 'sm')} alt="" loading="lazy" style={{ objectPosition: `${i.focusX * 100}% ${i.focusY * 100}%` }} />
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 export function bgThumb(color, pattern) {
@@ -359,7 +424,7 @@ export async function renderCard(canvas, { word, format, color, pattern, photo, 
   drawBackground(ctx, w, h, color, pattern, photo)
 
   const wide = format.key === 'wide'
-  const pad = wide ? 80 : 88
+  const pad = (wide ? 80 : 88) + Math.round((bg.inset || 0) * Math.min(w, h))
   const right = w - pad
   const contentW = w - pad * 2
   ctx.direction = 'rtl'
@@ -455,7 +520,7 @@ export async function renderCard(canvas, { word, format, color, pattern, photo, 
 
 // StylePicker: colour swatches and pattern thumbnails. Used when a word is
 // created and in the share sheet.
-export function StylePicker({ color, pattern, onColor, onPattern, extra }) {
+export function StylePicker({ color, pattern, onColor, onPattern, extra, dimmed = false, caption }) {
   const thumbs = useMemo(() => Object.fromEntries(PATTERNS.map((p) => [p.key, bgThumb(color, p)])), [color])
   return (
     <>
@@ -463,7 +528,7 @@ export function StylePicker({ color, pattern, onColor, onPattern, extra }) {
         <span className="control-label">رنگ</span>
         <div className="color-picks">
           {COLORS.map((c) => (
-            <button type="button" key={c.key} className={`color-pick ${c.key === color.key ? 'on' : ''}`} style={{ background: c.bg }}
+            <button type="button" key={c.key} className={`color-pick ${c.key === color.key && !dimmed ? 'on' : ''}`} style={{ background: c.bg }}
               onClick={() => onColor(c)} title={c.label} aria-label={c.label} aria-pressed={c.key === color.key} />
           ))}
           {extra}
@@ -478,7 +543,7 @@ export function StylePicker({ color, pattern, onColor, onPattern, extra }) {
             </button>
           ))}
         </div>
-        <span className="muted small">{color.label} · {pattern.label}</span>
+        <span className="muted small">{caption || `${color.label} · ${pattern.label}`}</span>
       </div>
     </>
   )
@@ -501,11 +566,15 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
   const [color, setColor] = useState(colorOf(saved.color))
   const [pattern, setPattern] = useState(patternOf(saved.pattern))
   const [photo, setPhoto] = useState(null)
+  const [library, setLibrary] = useState([])
+  const [libImage, setLibImage] = useState(null) // { meta, img }
+  const [savedImage, setSavedImage] = useState(word.cardImage || null)
   const [what, setWhat] = useState('both')
   const isOwner = !!user && !!word.author && word.author.username === user.username
   const canSave = isOwner || can(user, 'words.moderate')
-  const isPreset = COLORS.some((c) => c.key === color.key) && !photo
-  const dirty = color.key !== saved.color || pattern.key !== saved.pattern
+  const isPreset = (COLORS.some((c) => c.key === color.key) || libImage) && !photo
+  const imageId = libImage?.meta.id || null
+  const dirty = color.key !== saved.color || pattern.key !== saved.pattern || imageId !== savedImage
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [blob, setBlob] = useState(null)
@@ -523,14 +592,32 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
 
   useEffect(() => {
     let alive = true
+    loadLibrary().then((list) => {
+      if (!alive) return
+      setLibrary(list)
+      const start = list.find((i) => i.id === word.cardImage)
+      if (start) pickImage(start)
+    })
+    return () => { alive = false }
+  }, [])
+
+  function pickImage(meta) {
+    if (!meta) { setLibImage(null); return }
+    setPhoto(null)
+    loadImage(cardImageURL(meta, 'lg')).then((img) => { setLibImage({ meta, img }); setPattern(patternOf('none')) }).catch(() => {})
+  }
+
+  useEffect(() => {
+    let alive = true
     setBlob(null)
-    renderCard(canvasRef.current, { word, format, color: photo ? PHOTO_THEME : color, pattern, photo, origin }).then((b) => {
+    const theme = photo ? PHOTO_THEME : libImage ? imageTheme(libImage.meta) : color
+    renderCard(canvasRef.current, { word, format, color: theme, pattern, photo: photo || libImage?.img, origin }).then((b) => {
       if (!alive || !b) return
       setBlob(b)
       setUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(b) })
     })
     return () => { alive = false }
-  }, [word, format, color, pattern, photo])
+  }, [word, format, color, pattern, photo, libImage])
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
@@ -544,7 +631,7 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
     e.target.value = ''
     if (!f || !f.type.startsWith('image/')) return
     const img = new Image()
-    img.onload = () => { setPhoto(img); setPattern(patternOf('none')) }
+    img.onload = () => { setPhoto(img); setLibImage(null); setPattern(patternOf('none')) }
     img.src = URL.createObjectURL(f) // stays on this device; nothing is uploaded
   }
 
@@ -552,9 +639,10 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
     setSaving(true)
     setSaveMsg('')
     try {
-      await api.cardStyle(word.id, color.key, pattern.key)
+      await api.cardStyle(word.id, color.key, pattern.key, imageId)
       setSaved({ color: color.key, pattern: pattern.key })
-      onStyleSaved?.(color.key, pattern.key)
+      setSavedImage(imageId)
+      onStyleSaved?.(color.key, pattern.key, imageId)
       setSaveMsg('طرح پیش‌فرض این واژه ذخیره شد.')
     } catch (e) {
       setSaveMsg(e.message)
@@ -586,7 +674,7 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
   ]
   const customPick = (
     <label className={`color-pick color-custom ${color.key === 'custom' && !photo ? 'on' : ''}`} title="رنگ دلخواه" style={color.key === 'custom' ? { background: color.bg } : undefined}>
-      <input type="color" value={color.key === 'custom' ? color.bg : '#7a5c3e'} onChange={(e) => { setPhoto(null); setColor(customColor(e.target.value)) }} aria-label="رنگ دلخواه" />
+      <input type="color" value={color.key === 'custom' ? color.bg : '#7a5c3e'} onChange={(e) => { setPhoto(null); setLibImage(null); setColor(customColor(e.target.value)) }} aria-label="رنگ دلخواه" />
     </label>
   )
 
@@ -615,8 +703,10 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
               </div>
             </div>
 
-            <StylePicker color={color} pattern={pattern} extra={customPick}
-              onColor={(c) => { setPhoto(null); setColor(c) }} onPattern={setPattern} />
+            <LibraryPicker images={library} value={libImage?.meta} onPick={pickImage} />
+
+            <StylePicker color={color} pattern={pattern} extra={customPick} dimmed={!!libImage || !!photo} caption={libImage ? `${libImage.meta.title || 'تصویر'} · ${pattern.label}` : photo ? `عکس خودت · ${pattern.label}` : undefined}
+              onColor={(c) => { setPhoto(null); setLibImage(null); setColor(c) }} onPattern={setPattern} />
 
             <div className="control photo-row">
               <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickPhoto} />
@@ -630,7 +720,7 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
                 <button className="btn btn-sm btn-ghost" disabled={!dirty || !isPreset || saving} onClick={saveStyle}>
                   ذخیره به‌عنوان طرح پیش‌فرض این واژه
                 </button>
-                {!isPreset && <span className="muted small">رنگ دلخواه و عکس فقط برای همین تصویر است.</span>}
+                {!isPreset && <span className="muted small">رنگ دلخواه و عکس خودت فقط برای همین تصویر است.</span>}
                 {saveMsg && <span className="small">{saveMsg}</span>}
               </div>
             ) : (

@@ -373,6 +373,7 @@ func (s *Server) handleCardStyle(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Color   string `json:"color"`
 		Pattern string `json:"pattern"`
+		Image   *int64 `json:"image"` // library picture; null or 0 = none
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -392,9 +393,26 @@ func (s *Server) handleCardStyle(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, "فقط کسی که واژه را گذاشته می‌تواند طرح کارتش را عوض کند")
 		return
 	}
+	if req.Image != nil && *req.Image <= 0 {
+		req.Image = nil
+	}
+	if req.Image != nil {
+		img, err := s.st.CardImageByID(r.Context(), *req.Image)
+		if err != nil || img.Hidden {
+			writeErr(w, 400, "این تصویر در کتابخانه نیست")
+			return
+		}
+	}
 	err = s.st.SetCardStyle(r.Context(), id, req.Color, req.Pattern)
+	if err == nil {
+		err = s.st.SetCardImage(r.Context(), id, req.Image)
+	}
 	if err == nil && owner != me.ID {
-		s.audit(r, "word.card", "word", id, req.Color+"/"+req.Pattern)
+		detail := req.Color + "/" + req.Pattern
+		if req.Image != nil {
+			detail += fmt.Sprintf("/image %d", *req.Image)
+		}
+		s.audit(r, "word.card", "word", id, detail)
 	}
 	s.done(w, err)
 }

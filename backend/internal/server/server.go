@@ -22,7 +22,8 @@ type Config struct {
 	TrustProxy    bool // read client IP from X-Forwarded-For (only behind our nginx)
 	Google        *oauth2.Config
 	Mailer        *Mailer
-	PublishPerDay int // default for the publishing queue; the admin panel can override it
+	PublishPerDay int    // default for the publishing queue; the admin panel can override it
+	ImageDir      string // where share-card library pictures are stored (a volume)
 }
 
 type Server struct {
@@ -111,6 +112,8 @@ func (s *Server) Handler() http.Handler {
 
 	// Owner (or staff) picks the share-card look.
 	mux.Handle("PUT /api/words/{id}/card", s.requireUser(s.limit(s.postLimit, s.handleCardStyle)))
+	mux.HandleFunc("GET /api/card-images", s.handleCardImages)
+	mux.HandleFunc("GET /api/card-images/{file}", s.handleCardImageFile)
 
 	// Staff. Each route needs one permission; the super admin has them all.
 	perm := s.requirePerm
@@ -142,6 +145,12 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/admin/queue/{id}/publish", perm("queue.manage", s.handleAdminQueueAction("queue.publish", s.st.PublishQueued)))
 	mux.Handle("POST /api/admin/queue/{id}/front", perm("queue.manage", s.handleAdminQueueAction("queue.front", s.st.MoveQueuedToFront)))
 	mux.Handle("DELETE /api/admin/queue/{id}", perm("queue.manage", s.handleAdminQueueAction("queue.remove", s.st.RemoveQueued)))
+
+	mux.Handle("GET /api/admin/card-images", perm("images.manage", s.handleAdminCardImages))
+	mux.Handle("POST /api/admin/card-images", perm("images.manage", s.handleAdminUploadCardImage))
+	mux.Handle("PUT /api/admin/card-images/order", perm("images.manage", s.handleAdminOrderCardImages))
+	mux.Handle("PATCH /api/admin/card-images/{id}", perm("images.manage", s.handleAdminEditCardImage))
+	mux.Handle("DELETE /api/admin/card-images/{id}", perm("images.manage", s.handleAdminDeleteCardImage))
 
 	// Super admin only: roles, who holds them, and the action log.
 	mux.Handle("GET /api/admin/roles", s.requireSuper(s.handleAdminRoles))

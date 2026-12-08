@@ -13,7 +13,7 @@ func TestRenderOGCard(t *testing.T) {
 		{ID: 63, Term: "شارژ (ساختمان)", Top: &store.TopAlt{Text: "هزینه‌ی ماهانه"}, CardColor: "red"},
 		{ID: 7, Term: "pst", CardColor: "lapis"},
 	} {
-		b, err := renderOGCard(&w, "https://ghandeparsi.ir")
+		b, err := renderOGCard(&w, "https://ghandeparsi.ir", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
