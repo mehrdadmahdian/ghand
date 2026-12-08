@@ -4,6 +4,7 @@ import { api, can, faNum, KINDS, NOTE_KINDS, REPORT_REASONS, timeAgo } from '../
 import { useAuth } from '../auth'
 import { AuthorChip, Modal, UpButton, VoteButton } from '../components/ui'
 import { ShareSheet } from '../components/share'
+import { TalkThread } from './Talk'
 
 // A small "more" menu so rarely used actions don't crowd the page.
 export function More({ label = 'کارهای دیگر', children }) {
@@ -409,11 +410,13 @@ export default function WordPage() {
           </ul>
         </div>
 
-        <Link to={`/w/${word.id}/talk`} className="wp-talk-link">
-          <Icon d={Ico.talk} size={18} />
-          <span>{word.commentCount ? `گفت‌وگو درباره‌ی این واژه · ${faNum(word.commentCount)} نوشته` : 'گفت‌وگو درباره‌ی این واژه'}</span>
-          <span aria-hidden>←</span>
-        </Link>
+        <div className="wp-talk" id="talk">
+          <div className="wp-talk-head">
+            <h2 className="section-title"><Icon d={Ico.talk} size={18} />گفت‌وگو{word.commentCount > 0 && <span className="muted"> · {faNum(word.commentCount)}</span>}</h2>
+            <Link to={`/w/${word.id}/talk`} className="wp-talk-more">صفحه‌ی گفت‌وگو ←</Link>
+          </div>
+          <TalkThread word={word} onCount={(n) => setWord((w) => (w && w.commentCount !== n ? { ...w, commentCount: n } : w))} />
+        </div>
       </section>
 
       {sharing && (

@@ -335,9 +335,13 @@ a.wrow:hover .wrow-alt { color: var(--accent); }
 .note-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .note-source { font-weight: 700; color: var(--ink-2); font-size: .9rem; }
 .note-foot .more { margin-inline-start: auto; }
-.wp-talk-link { display: flex; align-items: center; gap: 10px; margin-top: 28px; padding: 16px 0; border-top: 2px solid var(--rule-strong); border-bottom: 1px solid var(--rule) !important; color: var(--ink); font-weight: 700; }
-.wp-talk-link span:last-child { margin-inline-start: auto; color: var(--muted); }
-.wp-talk-link:hover { color: var(--accent); }
+.wp-talk { margin-top: 32px; padding-top: 14px; border-top: 2px solid var(--rule-strong); }
+.wp-talk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.wp-talk-head .section-title { display: flex; align-items: center; gap: 8px; margin: 0; }
+.wp-talk-more { font-size: .88rem; font-weight: 700; color: var(--muted); border: 0 !important; white-space: nowrap; }
+.wp-talk-more:hover { color: var(--accent); }
+.wp-talk .talk-list { margin-top: 12px; border-top: 1px solid var(--rule); }
+.talk-empty { margin: 10px 0 0; }
 
 /* ---- discussion page ---- */
 .talk-back { display: inline-block; margin: 8px 0 12px; color: var(--muted); font-weight: 600; border: 0 !important; }
