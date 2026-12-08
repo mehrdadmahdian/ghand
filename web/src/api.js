@@ -45,8 +45,9 @@ export const api = {
   stats: () => request('GET', '/stats'),
   site: () => request('GET', '/site'),
   setTheme: (theme) => request('PUT', '/me/theme', { theme }),
-  words: ({ sort = 'top', q = '', offset = 0, kind = '', filter = '' } = {}) =>
-    request('GET', `/words?sort=${sort}&kind=${kind}&filter=${filter}&q=${encodeURIComponent(q)}&offset=${offset}`),
+  words: ({ sort = 'top', q = '', offset = 0, kind = '', filter = '', cat = '' } = {}) =>
+    request('GET', `/words?sort=${sort}&kind=${kind}&filter=${filter}&cat=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}&offset=${offset}`),
+  categories: () => request('GET', '/categories'),
   setNoNeed: (id, value) => request('PUT', `/words/${id}/no-need`, { value }),
   word: (id) => request('GET', `/words/${id}`),
   createWord: (b) => request('POST', '/words', b),
@@ -101,6 +102,10 @@ export const api = {
     hideWord: (id, hidden) => request('POST', `/admin/words/${id}/hide`, { hidden }),
     editWord: (id, b) => request('PATCH', `/admin/words/${id}`, b),
     deleteWord: (id) => request('DELETE', `/admin/words/${id}`),
+    setWordCategories: (id, ids) => request('PUT', `/admin/words/${id}/categories`, { ids }),
+    createCategory: (b) => request('POST', '/admin/categories', b),
+    updateCategory: (id, b) => request('PATCH', `/admin/categories/${id}`, b),
+    deleteCategory: (id) => request('DELETE', `/admin/categories/${id}`),
     deleteSuggestion: (id) => request('DELETE', `/admin/suggestions/${id}`),
     editSuggestion: (id, b) => request('PATCH', `/admin/suggestions/${id}`, b),
     messages: () => request('GET', '/admin/messages'),

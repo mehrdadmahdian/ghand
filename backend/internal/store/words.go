@@ -56,6 +56,7 @@ type Word struct {
 	CardColor       string       `json:"cardColor"`   // share-card look picked by the owner
 	CardPattern     string       `json:"cardPattern"`
 	CardImage       *int64       `json:"cardImage"` // library picture, overrides colour and pattern
+	Categories      []Category   `json:"categories"`
 	EditedAt        *time.Time   `json:"editedAt"`
 	// Filled only on the word page.
 	Followers    int    `json:"followers"`
@@ -89,6 +90,7 @@ type ListOpts struct {
 	Kind          string // "" | "find" | "coin"
 	// "" | "empty" (no suggestions yet, and a replacement is wanted) | "noneed"
 	Filter string
+	Category string // category slug, "" for all
 }
 
 const wordSelect = `
@@ -102,7 +104,9 @@ SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind, w
             SELECT s.text, COALESCE(SUM(v.value), 0)::int AS score
             FROM suggestions s LEFT JOIN votes v ON v.suggestion_id = s.id
             WHERE s.word_id = w.id GROUP BY s.id
-            ORDER BY score DESC, s.is_official DESC, s.created_at ASC LIMIT 3) t) AS tops
+            ORDER BY score DESC, s.is_official DESC, s.created_at ASC LIMIT 3) t) AS tops,
+       (SELECT COALESCE(json_agg(json_build_object('id', c.id, 'slug', c.slug, 'name', c.name) ORDER BY c.position, c.id), '[]'::json)
+            FROM word_categories wc JOIN categories c ON c.id = wc.category_id WHERE wc.word_id = w.id) AS cats
 FROM words w
 LEFT JOIN users u ON u.id = w.created_by
 LEFT JOIN LATERAL (
@@ -140,8 +144,9 @@ WHERE ($1 = '' OR w.term ILIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM suggest
   AND ($6 = '' OR w.kind = $6)
   AND ($7 <> 'empty' OR (nn.n = 0 AND NOT EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id)))
   AND ($7 <> 'noneed' OR ` + noNeedLeads + `)
+  AND ($8 = '' OR EXISTS (SELECT 1 FROM word_categories wc JOIN categories c ON c.id = wc.category_id WHERE wc.word_id = w.id AND c.slug = $8))
 ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
-	rows, err := s.DB.Query(ctx, q, o.Query, o.CreatedBy, o.Limit, o.Offset, o.IncludeHidden, o.Kind, o.Filter)
+	rows, err := s.DB.Query(ctx, q, o.Query, o.CreatedBy, o.Limit, o.Offset, o.IncludeHidden, o.Kind, o.Filter, o.Category)
 	if err != nil {
 		return nil, err
 	}
@@ -151,11 +156,12 @@ ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 		var w Word
 		var un, dn, av, topText *string
 		var topScore *int
-		var tops []byte
-		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &w.NoNeedVotes, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops); err != nil {
+		var tops, cats []byte
+		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &w.NoNeedVotes, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops, &cats); err != nil {
 			return nil, err
 		}
 		json.Unmarshal(tops, &w.Tops)
+		json.Unmarshal(cats, &w.Categories)
 		w.Author = author(un, dn, av)
 		if topText != nil {
 			w.Top = &TopAlt{Text: *topText, Score: *topScore}
@@ -171,8 +177,8 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 	var w Word
 	var un, dn, av, topText *string
 	var topScore *int
-	var tops []byte
-	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &w.NoNeedVotes, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops)
+	var tops, cats []byte
+	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &w.NoNeedVotes, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops, &cats)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -180,6 +186,7 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 		return nil, ErrNotFound
 	}
 	json.Unmarshal(tops, &w.Tops)
+		json.Unmarshal(cats, &w.Categories)
 	w.Author = author(un, dn, av)
 	if topText != nil {
 		w.Top = &TopAlt{Text: *topText, Score: *topScore}

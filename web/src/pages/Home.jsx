@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, faNum } from '../api'
 import { SubscribeBox, WordRow, WordTile } from '../components/ui'
 
@@ -54,6 +54,12 @@ export default function Home() {
   const [filter, setFilter] = useState('')
   const [counts, setCounts] = useState(null)
   const [q, setQ] = useState('')
+  // The category lives in the address (/?cat=medicine) so it can be linked.
+  const [params, setParams] = useSearchParams()
+  const cat = params.get('cat') || ''
+  const setCat = (slug) => setParams(slug ? { cat: slug } : {}, { replace: true })
+  const [cats, setCats] = useState([])
+  useEffect(() => { api.categories().then((d) => setCats(d.categories)).catch(() => {}) }, [])
   const [words, setWords] = useState(null)
   const [more, setMore] = useState(false)
   const timer = useRef()
@@ -61,7 +67,7 @@ export default function Home() {
   useEffect(() => {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => {
-      api.words({ sort, q, kind, filter }).then((d) => {
+      api.words({ sort, q, kind, filter, cat }).then((d) => {
         if (d.counts) setCounts(d.counts)
         setLayout(layoutPage(d.words))
         setWords(d.words)
@@ -69,13 +75,13 @@ export default function Home() {
       }).catch(() => setWords([]))
     }, q ? 250 : 0)
     return () => clearTimeout(timer.current)
-  }, [sort, q, kind, filter])
+  }, [sort, q, kind, filter, cat])
 
   async function loadMore() {
     if (loading.current || !words) return
     loading.current = true
     try {
-      const d = await api.words({ sort, q, kind, filter, offset: words.length })
+      const d = await api.words({ sort, q, kind, filter, cat, offset: words.length })
       setLayout((l) => ({ ...l, ...layoutPage(d.words) }))
       setWords((w) => [...w, ...d.words])
       setMore(d.words.length === 20)
@@ -137,11 +143,22 @@ export default function Home() {
           </div>
         </div>
 
+        {cats.some((c) => c.count) && (
+          <nav className="hm-cats scroll-x" aria-label="دسته‌ها">
+            <button className={cat === '' ? 'on' : ''} aria-pressed={cat === ''} onClick={() => setCat('')}>همه‌ی دسته‌ها</button>
+            {cats.filter((c) => c.count || c.slug === cat).map((c) => (
+              <button key={c.id} className={cat === c.slug ? 'on' : ''} aria-pressed={cat === c.slug} onClick={() => setCat(cat === c.slug ? '' : c.slug)}>
+                {c.name}<span className="hm-count">{faNum(c.count || 0)}</span>
+              </button>
+            ))}
+          </nav>
+        )}
+
         {words === null ? (
           <div className="hm-loading">…</div>
         ) : words.length === 0 ? (
           <div className="empty">
-            {q ? <>«{q}» هنوز مطرح نشده. <Link to="/new">طرحش کن</Link>.</> : filter === 'empty' ? 'همه‌ی واژه‌ها دست‌کم یک پیشنهاد دارند.' : filter === 'noneed' ? 'هنوز واژه‌ای این‌طور علامت نخورده.' : 'هنوز واژه‌ای نیست.'}
+            {q ? <>«{q}» هنوز مطرح نشده. <Link to="/new">طرحش کن</Link>.</> : filter === 'empty' ? 'همه‌ی واژه‌ها دست‌کم یک پیشنهاد دارند.' : filter === 'noneed' ? 'هنوز واژه‌ای این‌طور علامت نخورده.' : cat ? 'در این دسته هنوز واژه‌ای نیست.' : 'هنوز واژه‌ای نیست.'}
           </div>
         ) : view === 'cards' ? (
           <div className="tiles">
