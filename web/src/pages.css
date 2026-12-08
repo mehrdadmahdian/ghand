@@ -394,7 +394,7 @@ a.wrow:hover .wrow-alt { color: var(--accent); }
 .lib-frames figure:nth-child(2) { flex: .75; }
 .lib-frame { position: relative; overflow: hidden; background: var(--bg-2); }
 .lib-frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lib-frame::after { content: ''; position: absolute; inset: 0; }
+.lib-frame::after { content: ''; position: absolute; inset: 0; opacity: var(--veil, 1); }
 .lib-frame.tone-dark::after { background: linear-gradient(rgba(18,16,13,.38), rgba(18,16,13,.72)); }
 .lib-frame.tone-light::after { background: linear-gradient(rgba(250,248,243,.4), rgba(250,248,243,.66)); }
 .lib-frame span { position: absolute; z-index: 1; inset-inline-end: 10%; bottom: 12%; font-weight: 900; font-size: 1.1rem; }

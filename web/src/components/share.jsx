@@ -285,8 +285,10 @@ export const PHOTO_THEME = { key: 'photo', label: 'عکس خودت', bg: INK, da
 // and the scrim laid over it.
 export function imageTheme(img) {
   const dark = img.tone !== 'light'
+  const k = (img.veil ?? 0.5) * 2 // 0.5 is the standard strength
+  const v = (a) => Math.min(0.92, a * k)
   return { key: 'image', label: img.title || 'تصویر', bg: dark ? INK : PAPER, dark, line: dark ? paper : ink, acc: dark ? lightRed : red,
-    scrim: dark ? [0.38, 0.72] : [0.4, 0.66], scrimColor: dark ? '18,16,13' : '250,248,243', focusX: img.focusX, focusY: img.focusY }
+    scrim: dark ? [v(0.38), v(0.72)] : [v(0.4), v(0.66)], scrimColor: dark ? '18,16,13' : '250,248,243', focusX: img.focusX, focusY: img.focusY, inset: img.inset || 0 }
 }
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
@@ -422,7 +424,7 @@ export async function renderCard(canvas, { word, format, color, pattern, photo, 
   drawBackground(ctx, w, h, color, pattern, photo)
 
   const wide = format.key === 'wide'
-  const pad = wide ? 80 : 88
+  const pad = (wide ? 80 : 88) + Math.round((bg.inset || 0) * Math.min(w, h))
   const right = w - pad
   const contentW = w - pad * 2
   ctx.direction = 'rtl'

@@ -135,7 +135,7 @@ function Uploader({ cats, onDone, onError }) {
 }
 
 function Editor({ img, cats, onClose, onSave, onDelete }) {
-  const [f, setF] = useState({ title: img.title, category: img.category, tags: img.tags.join('، '), tone: img.tone, focusX: img.focusX, focusY: img.focusY })
+  const [f, setF] = useState({ title: img.title, category: img.category, tags: img.tags.join('، '), tone: img.tone, focusX: img.focusX, focusY: img.focusY, veil: img.veil, inset: img.inset })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const pos = `${f.focusX * 100}% ${f.focusY * 100}%`
   function pickFocus(e) {
@@ -146,7 +146,7 @@ function Editor({ img, cats, onClose, onSave, onDelete }) {
   }
   function save(e) {
     e.preventDefault()
-    onSave({ title: f.title, category: f.category, tags: f.tags.split(/[,،]/), tone: f.tone, focusX: f.focusX, focusY: f.focusY })
+    onSave({ title: f.title, category: f.category, tags: f.tags.split(/[,،]/), tone: f.tone, focusX: f.focusX, focusY: f.focusY, veil: Number(f.veil), inset: Number(f.inset) })
   }
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
@@ -171,9 +171,9 @@ function Editor({ img, cats, onClose, onSave, onDelete }) {
             <div className="lib-frames">
               {FRAMES.map((fr) => (
                 <figure key={fr.key}>
-                  <div className={`lib-frame tone-${f.tone}`} style={{ aspectRatio: fr.ratio }}>
+                  <div className={`lib-frame tone-${f.tone}`} style={{ aspectRatio: fr.ratio, '--veil': Math.min(1, f.veil * 2) }}>
                     <img src={cardImageURL(img, 'md')} alt="" style={{ objectPosition: pos }} />
-                    <span>واژه</span>
+                    <span style={{ insetInlineEnd: `${10 + f.inset * 100}%`, bottom: `${12 + f.inset * 100}%` }}>واژه</span>
                   </div>
                   <figcaption className="muted small">{fr.label}</figcaption>
                 </figure>
@@ -192,6 +192,16 @@ function Editor({ img, cats, onClose, onSave, onDelete }) {
                 <button type="button" className={f.tone === 'light' ? 'on' : ''} onClick={() => setF({ ...f, tone: 'light' })}>متن تیره</button>
               </div>
             </div>
+            <label className="field">
+              <span>پرده روی تصویر: {faNum(Math.round(f.veil * 100))}٪</span>
+              <input type="range" min="0" max="1" step="0.05" value={f.veil} onChange={(e) => setF({ ...f, veil: Number(e.target.value) })} />
+              <span className="muted small">برای طرح‌های شلوغ بیشتر، برای قاب‌هایی که وسطشان خالی است کمتر.</span>
+            </label>
+            <label className="field">
+              <span>فاصلهٔ نوشته از لبه: {faNum(Math.round(f.inset * 100))}٪</span>
+              <input type="range" min="0" max="0.25" step="0.01" value={f.inset} onChange={(e) => setF({ ...f, inset: Number(e.target.value) })} />
+              <span className="muted small">برای قاب‌ها: نوشته داخل قاب می‌ماند.</span>
+            </label>
             <div className="admin-row-actions">
               <button className="btn btn-primary btn-sm">ذخیره</button>
               <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>انصراف</button>

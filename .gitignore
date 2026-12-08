@@ -7,3 +7,6 @@ dist/
 demo-data/
 *.demo.json
 words*.json
+
+# Share-card pictures waiting to be imported (they live on the cardimages volume, not in git)
+/card-backgrounds/

@@ -104,7 +104,7 @@ func TestOGCardWithPhoto(t *testing.T) {
 	img, _ := decodeUpload(testPNG(1024, 1536, color.RGBA{30, 60, 90, 255}))
 	w := store.Word{ID: 3, Term: "فیدبک", Top: &store.TopAlt{Text: "بازخورد"}}
 	for _, tone := range []string{"dark", "light"} {
-		b, err := renderOGCard(&w, "https://example.org", &ogPhoto{img: img, tone: tone, focusX: 0.5, focusY: 0.3})
+		b, err := renderOGCard(&w, "https://example.org", &ogPhoto{img: img, tone: tone, focusX: 0.5, focusY: 0.3, veil: 0.5})
 		if err != nil || len(b) == 0 {
 			t.Fatal(err)
 		}

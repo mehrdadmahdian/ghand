@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS card_images (
     tone       TEXT NOT NULL DEFAULT 'dark',  -- 'dark' = light text on it, 'light' = dark text
     focus_x    REAL NOT NULL DEFAULT 0.5,     -- point kept in view when cropped (0..1)
     focus_y    REAL NOT NULL DEFAULT 0.5,
+    veil       REAL NOT NULL DEFAULT 0.5,     -- strength of the scrim laid over it (0 none, 1 strong)
+    inset      REAL NOT NULL DEFAULT 0,       -- extra margin for text, as a share of the card's short side (framed designs)
     sort       INT NOT NULL DEFAULT 0,
     hidden     BOOLEAN NOT NULL DEFAULT false,
     created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,

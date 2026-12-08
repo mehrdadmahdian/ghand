@@ -17,18 +17,20 @@ type CardImage struct {
 	Tone      string    `json:"tone"`
 	FocusX    float32   `json:"focusX"`
 	FocusY    float32   `json:"focusY"`
+	Veil      float32   `json:"veil"`
+	Inset     float32   `json:"inset"`
 	Sort      int       `json:"sort"`
 	Hidden    bool      `json:"hidden"`
 	CreatedAt time.Time `json:"createdAt"`
 	Uses      int       `json:"uses"` // words that use it as their default card
 }
 
-const cardImageCols = `i.id, i.file_key, i.title, i.category, i.tags, i.width, i.height, i.tone, i.focus_x, i.focus_y, i.sort, i.hidden, i.created_at,
+const cardImageCols = `i.id, i.file_key, i.title, i.category, i.tags, i.width, i.height, i.tone, i.focus_x, i.focus_y, i.veil, i.inset, i.sort, i.hidden, i.created_at,
 	(SELECT count(*) FROM words w WHERE w.card_image_id = i.id)::int`
 
 func scanCardImage(row interface{ Scan(...any) error }) (CardImage, error) {
 	var c CardImage
-	err := row.Scan(&c.ID, &c.Key, &c.Title, &c.Category, &c.Tags, &c.Width, &c.Height, &c.Tone, &c.FocusX, &c.FocusY, &c.Sort, &c.Hidden, &c.CreatedAt, &c.Uses)
+	err := row.Scan(&c.ID, &c.Key, &c.Title, &c.Category, &c.Tags, &c.Width, &c.Height, &c.Tone, &c.FocusX, &c.FocusY, &c.Veil, &c.Inset, &c.Sort, &c.Hidden, &c.CreatedAt, &c.Uses)
 	return c, err
 }
 
@@ -68,9 +70,15 @@ func (s *Store) AddCardImage(ctx context.Context, c CardImage, by int64) (int64,
 		creator = &by
 	}
 	var id int64
-	err := s.DB.QueryRow(ctx, `INSERT INTO card_images (file_key, title, category, tags, width, height, tone, created_by, sort)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8, COALESCE((SELECT max(sort)+1 FROM card_images), 0)) RETURNING id`,
-		c.Key, c.Title, c.Category, c.Tags, c.Width, c.Height, c.Tone, creator).Scan(&id)
+	if c.Veil == 0 {
+		c.Veil = 0.5
+	}
+	if c.FocusX == 0 && c.FocusY == 0 {
+		c.FocusX, c.FocusY = 0.5, 0.5
+	}
+	err := s.DB.QueryRow(ctx, `INSERT INTO card_images (file_key, title, category, tags, width, height, tone, created_by, veil, focus_x, focus_y, inset, sort)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, COALESCE((SELECT max(sort)+1 FROM card_images), 0)) RETURNING id`,
+		c.Key, c.Title, c.Category, c.Tags, c.Width, c.Height, c.Tone, creator, c.Veil, c.FocusX, c.FocusY, c.Inset).Scan(&id)
 	return id, err
 }
 
@@ -81,14 +89,16 @@ type CardImageEdit struct {
 	Tone     *string   `json:"tone"`
 	FocusX   *float32  `json:"focusX"`
 	FocusY   *float32  `json:"focusY"`
+	Veil     *float32  `json:"veil"`
+	Inset    *float32  `json:"inset"`
 	Hidden   *bool     `json:"hidden"`
 }
 
 func (s *Store) EditCardImage(ctx context.Context, id int64, e CardImageEdit) error {
 	return execOne(s.DB.Exec(ctx, `UPDATE card_images SET
 		title=COALESCE($2, title), category=COALESCE($3, category), tags=COALESCE($4, tags), tone=COALESCE($5, tone),
-		focus_x=COALESCE($6, focus_x), focus_y=COALESCE($7, focus_y), hidden=COALESCE($8, hidden) WHERE id=$1`,
-		id, e.Title, e.Category, e.Tags, e.Tone, e.FocusX, e.FocusY, e.Hidden))
+		focus_x=COALESCE($6, focus_x), focus_y=COALESCE($7, focus_y), hidden=COALESCE($8, hidden), veil=COALESCE($9, veil), inset=COALESCE($10, inset) WHERE id=$1`,
+		id, e.Title, e.Category, e.Tags, e.Tone, e.FocusX, e.FocusY, e.Hidden, e.Veil, e.Inset))
 }
 
 // ReorderCardImages sets the display order to the given ids; others keep theirs after them.

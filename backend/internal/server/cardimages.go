@@ -188,9 +188,13 @@ func (s *Server) handleAdminEditCardImage(w http.ResponseWriter, r *http.Request
 		writeErr(w, 400, "رنگ متن نامعتبر است")
 		return
 	}
-	for _, f := range []*float32{e.FocusX, e.FocusY} {
+	if e.Inset != nil && (*e.Inset < 0 || *e.Inset > 0.25) {
+		writeErr(w, 400, "فاصله از لبه باید بین ۰ و ۰٫۲۵ باشد")
+		return
+	}
+	for _, f := range []*float32{e.FocusX, e.FocusY, e.Veil} {
 		if f != nil && (*f < 0 || *f > 1 || math.IsNaN(float64(*f))) {
-			writeErr(w, 400, "نقطه‌ی کانونی نامعتبر است")
+			writeErr(w, 400, "عدد باید بین ۰ و ۱ باشد")
 			return
 		}
 	}
@@ -438,16 +442,33 @@ func orient(src *image.RGBA, o int) *image.RGBA {
 	return dst
 }
 
-// ImportCardImages adds picture files to the library from the command line
-// (api card-images-import <category> <file>...), with the same checks as uploads.
-func ImportCardImages(ctx context.Context, st *store.Store, dir, category string, paths []string) (int, error) {
+// ImportItem is one picture to add from the command line. Empty fields keep
+// the defaults an upload would get (tone is measured, veil 0.5, focus centre).
+type ImportItem struct {
+	File     string   `json:"file"`
+	Title    string   `json:"title"`
+	Category string   `json:"category"`
+	Tags     []string `json:"tags"`
+	Tone     string   `json:"tone"`
+	Veil     float32  `json:"veil"`
+	FocusX   float32  `json:"focusX"`
+	FocusY   float32  `json:"focusY"`
+	Inset    float32  `json:"inset"`
+}
+
+// ImportCardImages adds picture files to the library from the command line,
+// with the same checks and re-encoding as uploads:
+//
+//	api card-images-import <category> <file>...
+//	api card-images-import manifest.json   (array of ImportItem; files relative to it)
+func ImportCardImages(ctx context.Context, st *store.Store, dir string, items []ImportItem) (int, error) {
 	if dir == "" {
 		return 0, errors.New("IMAGE_DIR is not set")
 	}
 	s := &Server{cfg: Config{ImageDir: dir}, st: st}
 	added := 0
-	for _, p := range paths {
-		raw, err := os.ReadFile(p)
+	for _, it := range items {
+		raw, err := os.ReadFile(it.File)
 		if err == nil && len(raw) > maxImageBytes {
 			err = errors.New("larger than 12 MB")
 		}
@@ -455,8 +476,14 @@ func ImportCardImages(ctx context.Context, st *store.Store, dir, category string
 		if err == nil {
 			img, err = decodeUpload(raw)
 		}
+		if err == nil && it.Tone != "" && it.Tone != "dark" && it.Tone != "light" {
+			err = errors.New("tone must be dark or light")
+		}
+		if err == nil && (it.Veil < 0 || it.Veil > 1 || it.FocusX < 0 || it.FocusX > 1 || it.FocusY < 0 || it.FocusY > 1 || it.Inset < 0 || it.Inset > 0.25) {
+			err = errors.New("veil and focus must be between 0 and 1")
+		}
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "skipped %s: %v\n", p, err)
+			fmt.Fprintf(os.Stderr, "skipped %s: %v\n", it.File, err)
 			continue
 		}
 		key, err := randomKey()
@@ -468,8 +495,16 @@ func ImportCardImages(ctx context.Context, st *store.Store, dir, category string
 			return added, err
 		}
 		b := img.Bounds()
-		title := strings.TrimSuffix(filepath.Base(p), filepath.Ext(p))
-		meta := store.CardImage{Key: key, Title: clip(title, 80), Category: clip(category, 40), Width: b.Dx(), Height: b.Dy(), Tone: toneOf(img)}
+		title := it.Title
+		if title == "" {
+			title = strings.TrimSuffix(filepath.Base(it.File), filepath.Ext(it.File))
+		}
+		tone := it.Tone
+		if tone == "" {
+			tone = toneOf(img)
+		}
+		meta := store.CardImage{Key: key, Title: clip(title, 80), Category: clip(it.Category, 40), Tags: cleanTags(it.Tags),
+			Width: b.Dx(), Height: b.Dy(), Tone: tone, Veil: it.Veil, FocusX: it.FocusX, FocusY: it.FocusY, Inset: it.Inset}
 		if _, err := st.AddCardImage(ctx, meta, 0); err != nil {
 			s.removeImageFiles(key)
 			return added, err
