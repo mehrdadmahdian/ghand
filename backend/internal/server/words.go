@@ -137,7 +137,7 @@ func (s *Server) handleCreateWord(w http.ResponseWriter, r *http.Request) {
 		req.Kind = "find"
 	}
 	if req.Kind != "find" && req.Kind != "coin" {
-		writeErr(w, 400, "نوع رأی‌گیری نامعتبر است")
+		writeErr(w, 400, "نوع واژه نامعتبر است")
 		return
 	}
 	if len(req.Suggestions) > 3 {

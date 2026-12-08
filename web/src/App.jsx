@@ -32,12 +32,11 @@ function Header() {
       <div className="topbar-inner">
         <Link to="/" className="brand" aria-label="قند پارسی">
           <Logo />
-          <span>قند پارسی</span>
         </Link>
 
         <nav className="topnav">
           <NavLink to="/" end>واژه‌ها</NavLink>
-          <NavLink to="/about">ایده‌ی ما</NavLink>
+          <NavLink to="/about">درباره</NavLink>
           <NavLink to="/rules">قوانین</NavLink>
         </nav>
 
@@ -53,7 +52,7 @@ function Header() {
                     <strong>{user.displayName}</strong>
                     <span dir="ltr">@{user.username}</span>
                   </div>
-                  <button onClick={() => go(`/u/${user.username}`)}>نمایه‌ی من</button>
+                  <button onClick={() => go(`/u/${user.username}`)}>صفحه‌ی من</button>
                   {user.isAdmin && <button onClick={() => go('/admin')}>مدیریت</button>}
                   <button onClick={() => go('/contact')}>تماس با ما</button>
                   <button onClick={() => { setOpen(false); logout() }}>خروج</button>
@@ -64,7 +63,7 @@ function Header() {
             <Link to="/login" className="btn btn-ghost btn-sm">ورود</Link>
           )}
           <Link to="/new" className="btn btn-primary btn-sm hide-mobile">
-            <span aria-hidden>＋</span> واژه‌ی تازه
+            طرح واژه
           </Link>
         </div>
       </div>
@@ -84,9 +83,9 @@ function BottomBar() {
       </NavLink>
       <NavLink to="/about">
         <Icon d="M12 2a7 7 0 0 1 4 12.7V17a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-2.3A7 7 0 0 1 12 2zm-2 18h4v1a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z" />
-        <span>ایده</span>
+        <span>درباره</span>
       </NavLink>
-      <NavLink to="/new" className="bottombar-cta" aria-label="واژه‌ی تازه">
+      <NavLink to="/new" className="bottombar-cta" aria-label="طرح واژه">
         <span className="plus">＋</span>
       </NavLink>
       <NavLink to="/contact">
@@ -106,24 +105,16 @@ function Footer() {
     <footer className="footer">
       <div className="footer-inner">
         <div className="footer-brand">
-          <Logo size={26} />
-          <div>
-            <strong>قند پارسی</strong>
-            <p className="muted">واژه‌ها را خودمان می‌سازیم.</p>
-          </div>
+          <Logo />
+          <p>جایی برای پیدا کردن و ساختن معادل فارسی واژه‌های فرنگی، با پیشنهاد و رأی همه.</p>
         </div>
-        <nav className="footer-links">
-          <Link to="/about">ایده و مانیفست</Link>
+        <nav className="footer-links" aria-label="پیوندها">
+          <Link to="/about">درباره</Link>
           <Link to="/rules">قوانین</Link>
-          <Link to="/contact">تماس با ما</Link>
+          <Link to="/contact">تماس</Link>
         </nav>
       </div>
-      <p className="credits">
-        عکس‌ها از ویکی‌انبار با پروانه‌ی CC BY-SA 4.0:
-        {' '}<a href="https://commons.wikimedia.org/wiki/File:Hafeiyeh.jpg" target="_blank" rel="noopener noreferrer">حافظیه از Hassan kiani</a>،
-        {' '}<a href="https://commons.wikimedia.org/wiki/File:HG75466.jpg" target="_blank" rel="noopener noreferrer">سعدیه از Herbert karim masihi</a>،
-        {' '}<a href="https://commons.wikimedia.org/wiki/File:Hafezieh_morning_view2.jpg" target="_blank" rel="noopener noreferrer">حافظیه از Bernd81</a>
-      </p>
+      <p className="footer-note">پیشنهادها و رأی‌ها مال همه است و آزادانه می‌شود از آن‌ها استفاده کرد.</p>
     </footer>
   )
 }
@@ -138,9 +129,6 @@ export default function App() {
   return (
     <>
       <ScrollTop />
-      <div className="bg-orbs" aria-hidden>
-        <span /><span /><span />
-      </div>
       <Header />
       <main className="container">
         <Routes>
@@ -155,7 +143,7 @@ export default function App() {
           <Route path="/admin/*" element={<Admin />} />
           <Route path="/subscribe/confirm" element={<SubscribeConfirm />} />
           <Route path="/unsubscribe" element={<Unsubscribe />} />
-          <Route path="*" element={<div className="empty">این صفحه پیدا نشد. <Link to="/">برگرد به خانه</Link></div>} />
+          <Route path="*" element={<div className="empty">این صفحه پیدا نشد. <Link to="/">بازگشت به صفحه‌ی اصلی</Link></div>} />
         </Routes>
       </main>
       <Footer />

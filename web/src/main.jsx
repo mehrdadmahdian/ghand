@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import '@fontsource-variable/vazirmatn'
 import './styles.css'
+import './paper.css'
+import './pages.css'
 import App from './App'
 import { AuthProvider } from './auth'
 

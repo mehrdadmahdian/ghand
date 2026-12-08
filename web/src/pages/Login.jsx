@@ -10,7 +10,7 @@ const oauthErrors = {
   exchange: 'ارتباط با گوگل برقرار نشد.',
   profile: 'ایمیل حساب گوگل تأیید نشده است.',
   google_disabled: 'ورود با گوگل فعال نیست.',
-  blocked: 'این حساب مسدود شده. اگه فکر می‌کنی اشتباه شده، از «تماس با ما» خبرمون کن.',
+  blocked: 'این حساب مسدود شده است. اگر فکر می‌کنی اشتباهی رخ داده، از صفحه‌ی «تماس» خبر بده.',
 }
 
 export default function Login() {
@@ -47,7 +47,7 @@ export default function Login() {
     <div className="auth-wrap">
       <div className="card auth-card">
         <div className="auth-logo"><Logo size={48} /></div>
-        <h1 className="page-title center-text">{mode === 'login' ? 'خوش اومدی' : 'بیا تو جمع'}</h1>
+        <h1 className="page-title center-text">{mode === 'login' ? 'ورود' : 'ساخت حساب'}</h1>
         <p className="muted center-text">برای رأی دادن و پیشنهاد دادن وارد شو.</p>
 
         {providers.google && (
@@ -74,7 +74,7 @@ export default function Login() {
         <p className="muted center-text switch">
           {mode === 'login' ? 'حساب نداری؟ ' : 'حساب داری؟ '}
           <button className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setErr('') }}>
-            {mode === 'login' ? 'بساز' : 'وارد شو'}
+            {mode === 'login' ? 'ساخت حساب' : 'ورود'}
           </button>
         </p>
       </div>

@@ -59,16 +59,16 @@ export const api = {
 }
 
 export const KINDS = {
-  find: { label: 'معادل‌یابی', hint: 'معادل خوبش هست، فقط باید پیداش کنیم' },
-  coin: { label: 'واژه‌سازی', hint: 'هنوز معادلی نداره، باید بسازیمش' },
+  find: { label: 'معادل‌یابی', hint: 'معادل فارسی دارد؛ باید بهترینش را پیدا کرد.' },
+  coin: { label: 'واژه‌سازی', hint: 'معادل جاافتاده‌ای ندارد؛ باید ساخته شود.' },
 }
 
 export const REPORT_REASONS = {
-  off_topic: 'ربطی به واژه‌یابی نداره',
-  offensive: 'توهین‌آمیز یا زننده‌ست',
-  spam: 'تبلیغ یا هرزنامه‌ست',
-  duplicate: 'تکراریه',
-  other: 'یه چیز دیگه',
+  off_topic: 'ربطی به واژه‌یابی ندارد',
+  offensive: 'توهین‌آمیز است',
+  spam: 'تبلیغ یا هرزنامه است',
+  duplicate: 'تکراری است',
+  other: 'دلیل دیگر',
 }
 
 const fa = new Intl.NumberFormat('fa-IR')

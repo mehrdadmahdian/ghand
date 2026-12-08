@@ -18,8 +18,8 @@ export default function NewWord() {
   if (!user) {
     return (
       <div className="card form-card narrow center-text">
-        <h1 className="page-title">یه واژه بذار وسط</h1>
-        <p className="muted">برای شروع یه رأی‌گیری، اول <Link to="/login">وارد شو</Link>.</p>
+        <h1 className="page-title">طرح یک واژه</h1>
+        <p className="muted">برای طرح واژه، اول <Link to="/login">وارد شو</Link>.</p>
       </div>
     )
   }
@@ -42,9 +42,8 @@ export default function NewWord() {
 
   return (
     <div className="card form-card narrow">
-      <p className="eyebrow">رأی‌گیری تازه</p>
-      <h1 className="page-title">کدوم واژه رو بذاریم وسط؟</h1>
-      <p className="muted">یه واژه‌ی فرنگی یا نچسب که زیاد می‌بینی. اگه چیزی به ذهنت می‌رسه، همین‌جا پیشنهاد بده.</p>
+      <h1 className="page-title">طرح یک واژه</h1>
+      <p className="muted">واژه‌ای فرنگی که زیاد به کار می‌رود. اگر معادلی به ذهنت می‌رسد، همین‌جا بنویس.</p>
       <form onSubmit={submit} className="form">
         <label className="field">
           <span>واژه</span>
@@ -52,12 +51,12 @@ export default function NewWord() {
         </label>
 
         <div className="field">
-          <span>دنبال چی هستیم؟</span>
+          <span>نوع</span>
           <div className="kind-pick">
             {Object.entries(KINDS).map(([k, v]) => (
               <label key={k} className={`kind-opt ${kind === k ? 'on' : ''}`}>
                 <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
-                <strong>{k === 'coin' ? '✦' : '⌕'} {v.label}</strong>
+                <strong>{v.label}</strong>
                 <span>{v.hint}</span>
               </label>
             ))}
@@ -65,11 +64,11 @@ export default function NewWord() {
         </div>
 
         <label className="field">
-          <span>کجا می‌بینیمش؟</span>
-          <textarea className="input" value={context} onChange={(e) => setContext(e.target.value)} placeholder="یه جمله‌ی نمونه از اینستا، توییتر یا محل کار…" maxLength={500} rows={3} />
+          <span>جمله‌ی نمونه</span>
+          <textarea className="input" value={context} onChange={(e) => setContext(e.target.value)} placeholder="جمله‌ای که این واژه در آن به کار رفته" maxLength={500} rows={3} />
         </label>
         <div className="field">
-          <span>پیشنهاد خودت (دلخواه)</span>
+          <span>پیشنهاد تو (اختیاری)</span>
           <div className="alts">
             {alts.map((a, i) => (
               <input key={i} className="input" value={a} maxLength={60} placeholder={['دیدگاه', 'نظر', 'یادداشت'][i]}
@@ -79,10 +78,10 @@ export default function NewWord() {
         </div>
         {err && (
           <p className="form-error">
-            {err} {dupId && <Link to={`/w/${dupId}`}>برو سراغش</Link>}
+            {err} {dupId && <Link to={`/w/${dupId}`}>دیدن آن</Link>}
           </p>
         )}
-        <button className="btn btn-primary" disabled={busy || !term.trim()}>{busy ? '…' : 'بذارش وسط'}</button>
+        <button className="btn btn-primary" disabled={busy || !term.trim()}>{busy ? '…' : 'ثبت'}</button>
       </form>
     </div>
   )

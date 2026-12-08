@@ -18,20 +18,20 @@ export function SubscribeConfirm() {
     <div className="card form-card narrow center-text">
       {state === 'done' ? (
         <>
-          <h1 className="page-title">تمومه! 🎉</h1>
-          <p className="muted">از این به بعد وقتی واژه‌ی تازه‌ای منتظر رأی بود، خبرت می‌کنیم.</p>
-          <Link to="/" className="btn btn-primary">بریم سراغ واژه‌ها</Link>
+          <h1 className="page-title">عضویت تأیید شد</h1>
+          <p className="muted">از این پس وقتی واژه‌ی تازه‌ای به رأی نیاز داشته باشد، ایمیل می‌فرستیم.</p>
+          <Link to="/" className="btn btn-primary">دیدن واژه‌ها</Link>
         </>
       ) : state === 'error' ? (
         <>
-          <h1 className="page-title">این پیوند کار نکرد</h1>
-          <p className="muted">شاید قبلاً لغو شده. از صفحه‌ی اول دوباره عضو شو.</p>
+          <h1 className="page-title">این پیوند معتبر نیست</h1>
+          <p className="muted">شاید پیش‌تر استفاده یا لغو شده باشد. از صفحه‌ی اصلی دوباره عضو شو.</p>
         </>
       ) : (
         <>
-          <h1 className="page-title">خبرنامه رو تأیید می‌کنی؟</h1>
-          <p className="muted">روزی حداکثر یک ایمیل، فقط وقتی واژه‌ای منتظر رأی توست.</p>
-          <button className="btn btn-primary" onClick={confirm} disabled={state === 'busy'}>آره، تأیید</button>
+          <h1 className="page-title">تأیید عضویت در خبرنامه</h1>
+          <p className="muted">حداکثر روزی یک ایمیل، فقط وقتی واژه‌ی تازه‌ای به رأی نیاز دارد.</p>
+          <button className="btn btn-primary" onClick={confirm} disabled={state === 'busy'}>تأیید</button>
         </>
       )}
     </div>
@@ -51,19 +51,19 @@ export function Unsubscribe() {
     <div className="card form-card narrow center-text">
       {state === 'done' ? (
         <>
-          <h1 className="page-title">باشه، دیگه نمی‌فرستیم.</h1>
-          <p className="muted">هر وقت دلت خواست، از صفحه‌ی اول دوباره عضو شو.</p>
-          <Link to="/" className="btn btn-ghost">برگرد به واژه‌ها</Link>
+          <h1 className="page-title">عضویتت لغو شد.</h1>
+          <p className="muted">هر وقت خواستی، از صفحه‌ی اصلی دوباره عضو شو.</p>
+          <Link to="/" className="btn btn-ghost">بازگشت به واژه‌ها</Link>
         </>
       ) : state === 'error' ? (
         <>
-          <h1 className="page-title">یه مشکلی پیش اومد</h1>
-          <p className="muted">دوباره امتحان کن یا از «تماس با ما» خبرمون کن.</p>
+          <h1 className="page-title">مشکلی پیش آمد</h1>
+          <p className="muted">دوباره امتحان کن یا از صفحه‌ی «تماس» خبر بده.</p>
         </>
       ) : (
         <>
-          <h1 className="page-title">دیگه ایمیل نفرستیم؟</h1>
-          <button className="btn btn-primary" onClick={go} disabled={state === 'busy'}>آره، لغوش کن</button>
+          <h1 className="page-title">لغو خبرنامه</h1>
+          <button className="btn btn-primary" onClick={go} disabled={state === 'busy'}>لغو عضویت</button>
         </>
       )}
     </div>

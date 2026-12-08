@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, faNum } from '../api'
-import { Skeleton, SubscribeBox, WordCard } from '../components/ui'
+import { SubscribeBox, WordRow } from '../components/ui'
 
 const sorts = [
   { key: 'top', label: 'پررأی‌ترین' },
   { key: 'new', label: 'تازه‌ترین' },
-  { key: 'open', label: 'منتظر رأی' },
+  { key: 'open', label: 'نیازمند رأی' },
 ]
 const kinds = [
   { key: '', label: 'همه' },
@@ -46,56 +46,25 @@ export default function Home() {
 
   return (
     <>
-      <section className="photo-hero bleed">
-        <img className="photo-hero-img" src="/img/hafez.jpg" alt="" fetchpriority="high" />
-        <div className="photo-hero-veil" />
-        <div className="photo-hero-inner">
-          <p className="eyebrow on-photo">واژه‌یابی گروهی</p>
-          <h1>
-            می‌گن <s>معادل</s> نداریم؟
-            <br />
-            <span className="grad-light">با هم پیداش می‌کنیم.</span>
-          </h1>
-          <p className="lead">
-            اینجا کلاس ادبیات نیست. یه واژه‌ی فرنگی که هر روز می‌بینی رو بذار وسط،
-            بقیه پیشنهاد می‌دن، رأی می‌دیم و بهترینش می‌مونه.
+      <section className="hm-head">
+        <h1>معادل فارسی واژه‌های فرنگی</h1>
+        <p className="hm-lead">واژه‌ای را طرح کن، معادل پیشنهاد بده و به بهترین پیشنهاد رأی بده.</p>
+        <div className="hm-search-row">
+          <label className="hm-search">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path d="M10.5 4a6.5 6.5 0 015.2 10.4l4 4-1.4 1.4-4-4A6.5 6.5 0 1110.5 4zm0 2a4.5 4.5 0 100 9 4.5 4.5 0 000-9z" fill="currentColor" /></svg>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجوی واژه، مثلاً «فیدبک»" aria-label="جست‌وجو" />
+          </label>
+          <Link to="/new" className="btn btn-primary hm-new">طرح واژه</Link>
+        </div>
+        {stats && (
+          <p className="hm-stats">
+            {faNum(stats.words)} واژه · {faNum(stats.suggestions)} پیشنهاد · {faNum(stats.votes)} رأی · {faNum(stats.people)} عضو
           </p>
-          <div className="hero-actions">
-            <Link to="/new" className="btn btn-light">یه واژه بذار وسط</Link>
-            <a href="#feed" className="btn btn-glass">ببین چی داریم</a>
-          </div>
-          {stats && (
-            <dl className="stats on-photo">
-              <div><dt>واژه</dt><dd>{faNum(stats.words)}</dd></div>
-              <div><dt>پیشنهاد</dt><dd>{faNum(stats.suggestions)}</dd></div>
-              <div><dt>رأی</dt><dd>{faNum(stats.votes)}</dd></div>
-              <div><dt>هم‌واژه</dt><dd>{faNum(stats.people)}</dd></div>
-            </dl>
-          )}
-        </div>
-        <span className="photo-credit">آرامگاه حافظ، شیراز</span>
+        )}
       </section>
 
-      <section className="how">
-        <div className="how-step">
-          <span className="how-num">۱</span>
-          <h3>یه واژه بذار وسط</h3>
-          <p>«فیدبک»، «ددلاین»، «اسپویل»… هر واژه‌ای که فکر می‌کنی فارسی‌اش جا نیفتاده.</p>
-        </div>
-        <div className="how-step">
-          <span className="how-num">۲</span>
-          <h3>پیشنهاد بده</h3>
-          <p>اگه معادلش هست، بگو چیه. اگه نیست، یه واژه‌ی تازه بساز. ساده و خودمونی.</p>
-        </div>
-        <div className="how-step">
-          <span className="how-num">۳</span>
-          <h3>رأی بده و پخشش کن</h3>
-          <p>بهترین پیشنهاد بالا می‌آد. کارتش رو بفرست توی اینستا و توییتر تا جا بیفته.</p>
-        </div>
-      </section>
-
-      <section id="feed" className="feed">
-        <div className="feed-bar">
+      <section id="feed" className="hm-feed">
+        <div className="hm-bar">
           <div className="tabs" role="tablist" aria-label="مرتب‌سازی">
             {sorts.map((t) => (
               <button key={t.key} role="tab" aria-selected={sort === t.key} className={sort === t.key ? 'on' : ''} onClick={() => setSort(t.key)}>
@@ -103,31 +72,30 @@ export default function Home() {
               </button>
             ))}
           </div>
-          <label className="search">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path d="M10.5 4a6.5 6.5 0 015.2 10.4l4 4-1.4 1.4-4-4A6.5 6.5 0 1110.5 4zm0 2a4.5 4.5 0 100 9 4.5 4.5 0 000-9z" fill="currentColor" /></svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="دنبال چه واژه‌ای هستی؟" aria-label="جست‌وجو" />
-          </label>
+          <div className="hm-kinds" role="group" aria-label="نوع">
+            {kinds.map((k) => (
+              <button key={k.key} className={kind === k.key ? 'on' : ''} onClick={() => setKind(k.key)}>{k.label}</button>
+            ))}
+          </div>
         </div>
-        <div className="chips-row" role="group" aria-label="نوع">
-          {kinds.map((k) => (
-            <button key={k.key} className={`chip-btn ${kind === k.key ? 'on' : ''}`} onClick={() => setKind(k.key)}>{k.label}</button>
-          ))}
+
+        <div className="wrow wrow-head" aria-hidden>
+          <span className="wrow-term">واژه</span>
+          <span className="wrow-alt">پیشنهاد پیشتاز</span>
+          <span className="wrow-meta" />
+          <span className="wrow-kind" />
         </div>
 
         {words === null ? (
-          <Skeleton rows={6} />
+          <div className="hm-loading">…</div>
         ) : words.length === 0 ? (
           <div className="empty">
-            {q ? <>«{q}» هنوز اینجا نیست. <Link to="/new">تو بذارش وسط</Link>.</> : 'هنوز چیزی اینجا نیست.'}
+            {q ? <>«{q}» هنوز مطرح نشده. <Link to="/new">طرحش کن</Link>.</> : 'هنوز واژه‌ای نیست.'}
           </div>
         ) : (
           <>
-            <div className="grid">
-              {words.map((w, i) => (
-                <div key={w.id} className="rise" style={{ animationDelay: `${Math.min(i, 10) * 35}ms` }}>
-                  <WordCard word={w} />
-                </div>
-              ))}
+            <div className="wrows">
+              {words.map((w) => <WordRow key={w.id} word={w} />)}
             </div>
             {more && (
               <div className="center">

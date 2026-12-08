@@ -5,11 +5,64 @@ import { faNum } from '../api'
 // Shareable image cards, drawn on a <canvas> in the browser so Persian text is
 // shaped correctly with the same Vazirmatn font as the site.
 
+// Card backgrounds: flat colours and a few quiet geometric patterns, all drawn
+// on the canvas (no photos). `dark` decides the text colours.
+const TILE = '#0E7C78'
+const PAPER = '#EEEBE4'
+const INK = '#141414'
+
+function fill(ctx, w, h, c) { ctx.fillStyle = c; ctx.fillRect(0, 0, w, h) }
+
 export const BACKGROUNDS = [
-  { key: 'hafez', src: '/img/hafez.jpg', label: 'حافظیه، شامگاه' },
-  { key: 'saadi', src: '/img/saadi.jpg', label: 'سعدیه' },
-  { key: 'hafez-morning', src: '/img/hafez-morning.jpg', label: 'حافظیه، بامداد' },
+  { key: 'paper', label: 'کاغذی', dark: false, draw: (ctx, w, h) => fill(ctx, w, h, PAPER) },
+  { key: 'ink', label: 'مشکی', dark: true, draw: (ctx, w, h) => fill(ctx, w, h, INK) },
+  { key: 'tile', label: 'فیروزه‌ای', dark: true, tile: true, draw: (ctx, w, h) => fill(ctx, w, h, TILE) },
+  {
+    key: 'arcs', label: 'کمان‌ها', dark: false,
+    draw: (ctx, w, h) => {
+      fill(ctx, w, h, PAPER)
+      const r0 = Math.max(w, h)
+      ctx.strokeStyle = TILE
+      ctx.lineWidth = Math.max(3, w / 300)
+      for (let i = 1; i <= 14; i++) {
+        ctx.globalAlpha = 0.5 - i * 0.025
+        ctx.beginPath(); ctx.arc(0, 0, (r0 * i) / 22, 0, Math.PI / 2); ctx.stroke()
+      }
+      ctx.globalAlpha = 1
+    },
+  },
+  {
+    key: 'blocks', label: 'هندسی', dark: true,
+    draw: (ctx, w, h) => {
+      fill(ctx, w, h, INK)
+      const u = Math.min(w, h) / 6
+      ctx.fillStyle = TILE
+      ctx.beginPath(); ctx.arc(u * 1.5, u * 2.5, u * 1.1, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = '#2b2b2b'
+      ctx.fillRect(u * 2.6, u * 1.3, u * 1.2, u * 2.3)
+      ctx.fillStyle = 'rgba(14,124,120,0.35)'
+      ctx.fillRect(0, u * 3.6, u * 2.6, u * 0.4)
+    },
+  },
+  {
+    key: 'grid', label: 'شطرنجی', dark: false,
+    draw: (ctx, w, h) => {
+      fill(ctx, w, h, PAPER)
+      const step = Math.round(Math.min(w, h) / 18)
+      ctx.fillStyle = 'rgba(14,124,120,0.35)'
+      for (let y = step; y < h; y += step) for (let x = step; x < w; x += step) {
+        ctx.beginPath(); ctx.arc(x, y, Math.max(2, step / 18), 0, Math.PI * 2); ctx.fill()
+      }
+    },
+  },
 ]
+
+export function bgThumb(bg) {
+  const c = document.createElement('canvas')
+  c.width = 144; c.height = 144
+  bg.draw(c.getContext('2d'), 144, 144)
+  return c.toDataURL()
+}
 
 const FORMATS = [
   { key: 'post', w: 1080, h: 1350, label: 'پست' },
@@ -18,27 +71,7 @@ const FORMATS = [
 ]
 
 const FONT = '"Vazirmatn Variable", Vazirmatn, sans-serif'
-const SAFFRON = '#E8A33D'
 
-const imgCache = {}
-function loadImage(src) {
-  if (!imgCache[src]) {
-    imgCache[src] = new Promise((resolve, reject) => {
-      const img = new Image()
-      img.onload = () => resolve(img)
-      img.onerror = reject
-      img.src = src
-    })
-  }
-  return imgCache[src]
-}
-
-// object-fit: cover
-function drawCover(ctx, img, w, h) {
-  const s = Math.max(w / img.width, h / img.height)
-  const dw = img.width * s, dh = img.height * s
-  ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh)
-}
 
 function fitFont(ctx, text, weight, max, maxWidth) {
   let size = max
@@ -55,11 +88,15 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.roundRect(x, y, w, h, r)
 }
 
-function drawSugarCube(ctx, x, y, s) {
-  const p = (pts, c) => { ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(x + a * s, y + b * s) : ctx.moveTo(x + a * s, y + b * s))); ctx.closePath(); ctx.fillStyle = c; ctx.fill() }
-  p([[0.5, 0.1], [0.875, 0.3125], [0.5, 0.525], [0.125, 0.3125]], '#FFF8EA')
-  p([[0.125, 0.3125], [0.5, 0.525], [0.5, 0.9], [0.125, 0.6875]], '#F1D9A8')
-  p([[0.875, 0.3125], [0.5, 0.525], [0.5, 0.9], [0.875, 0.6875]], SAFFRON)
+function drawMark(ctx, x, y, s, bgColor, fgColor) {
+  ctx.fillStyle = bgColor
+  roundRect(ctx, x, y, s, s, s * 0.12)
+  ctx.fill()
+  ctx.fillStyle = fgColor
+  ctx.font = `900 ${Math.round(s * 0.62)}px ${FONT}`
+  ctx.textAlign = 'center'
+  ctx.fillText('ق', x + s / 2, y + s * 0.7)
+  ctx.textAlign = 'right'
 }
 
 export async function renderCard(canvas, { word, format, bg, origin }) {
@@ -71,21 +108,11 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
     document.fonts.load(`900 80px ${FONT}`, word.term),
     document.fonts.load(`500 40px ${FONT}`, 'به‌جای'),
   ])
-  try {
-    drawCover(ctx, await loadImage(bg.src), w, h)
-  } catch {
-    const g = ctx.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0, '#1d2a55'); g.addColorStop(1, '#3a2d4a')
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h)
-  }
-
-  // Readability veil: darker at the bottom where the text sits.
-  const veil = ctx.createLinearGradient(0, 0, 0, h)
-  veil.addColorStop(0, 'rgba(12,10,24,0.25)')
-  veil.addColorStop(0.45, 'rgba(12,10,24,0.55)')
-  veil.addColorStop(1, 'rgba(12,10,24,0.92)')
-  ctx.fillStyle = veil
-  ctx.fillRect(0, 0, w, h)
+  const dark = bg.dark
+  const paper = !dark
+  const fg = dark ? '#fff' : INK
+  const soft = (a) => (dark ? `rgba(255,255,255,${a})` : `rgba(20,20,20,${a})`)
+  bg.draw(ctx, w, h)
 
   const wide = format.key === 'wide'
   const pad = wide ? 80 : 88
@@ -97,10 +124,13 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
 
   // Brand
   const logo = wide ? 56 : 64
-  drawSugarCube(ctx, right - logo, pad - 6, logo)
-  ctx.fillStyle = '#fff'
+  drawMark(ctx, right - logo, pad - 6, logo, bg.tile ? '#fff' : TILE, bg.tile ? TILE : '#fff')
+  ctx.fillStyle = fg
   ctx.font = `800 ${wide ? 34 : 38}px ${FONT}`
   ctx.fillText('قند پارسی', right - logo - 16, pad + logo * 0.62)
+
+  ctx.fillStyle = fg
+  ctx.fillRect(pad, pad + logo + 18, contentW, 3)
 
   const sugg = (word.suggestions || []).slice(0, 3)
   const total = sugg.reduce((n, s) => n + Math.max(0, s.score), 0)
@@ -109,8 +139,8 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
   // Layout from the bottom up.
   const footerY = h - pad
   ctx.font = `500 ${wide ? 28 : 32}px ${FONT}`
-  ctx.fillStyle = 'rgba(255,255,255,0.72)'
-  ctx.fillText('تو هم رأی بده', right, footerY)
+  ctx.fillStyle = soft(0.72)
+  ctx.fillText('قند پارسی · رأی بده', right, footerY)
   ctx.textAlign = 'left'
   ctx.direction = 'ltr'
   ctx.fillText(`${origin.replace(/^https?:\/\//, '')}/w/${word.id}`, pad, footerY)
@@ -124,22 +154,22 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
   for (let i = rest.length - 1; i >= 0; i--) {
     const s = rest[i]
     const rowH = 88
-    roundRect(ctx, pad, y - rowH, contentW, rowH, 28)
-    ctx.fillStyle = 'rgba(255,255,255,0.12)'
+    roundRect(ctx, pad, y - rowH, contentW, rowH, 8)
+    ctx.fillStyle = paper ? 'rgba(20,20,20,0.06)' : 'rgba(255,255,255,0.12)'
     ctx.fill()
-    ctx.fillStyle = '#fff'
+    ctx.fillStyle = fg
     ctx.font = `700 40px ${FONT}`
     ctx.fillText(s.text, right - 32, y - 28)
     ctx.textAlign = 'left'
     ctx.font = `600 32px ${FONT}`
-    ctx.fillStyle = 'rgba(255,255,255,0.75)'
+    ctx.fillStyle = soft(0.75)
     ctx.fillText(total ? `٪${faNum(Math.round((Math.max(0, s.score) / total) * 100))}` : `${faNum(s.score)} رأی`, pad + 32, y - 30)
     ctx.textAlign = 'right'
     y -= rowH + 18
   }
   if (rest.length) {
     ctx.font = `500 30px ${FONT}`
-    ctx.fillStyle = 'rgba(255,255,255,0.7)'
+    ctx.fillStyle = soft(0.7)
     ctx.fillText('پیشنهادهای دیگر', right, y - 4)
     y -= 120
   }
@@ -148,24 +178,24 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
   if (top) {
     const size = fitFont(ctx, top.text, 900, wide ? 150 : 170, contentW)
     const tw = ctx.measureText(top.text).width
-    ctx.fillStyle = 'rgba(232,163,61,0.85)'
-    roundRect(ctx, right - tw - 20, y - size * 0.42, tw + 40, size * 0.42, 12)
+    ctx.fillStyle = bg.tile ? 'rgba(20,20,20,0.35)' : dark ? 'rgba(14,124,120,0.95)' : 'rgba(14,124,120,0.28)'
+    roundRect(ctx, right - tw - 20, y - size * 0.34, tw + 40, size * 0.34, 6)
     ctx.fill()
-    ctx.fillStyle = '#fff'
+    ctx.fillStyle = fg
     ctx.fillText(top.text, right, y)
     y -= size * 1.05
     ctx.font = `600 ${wide ? 34 : 40}px ${FONT}`
-    ctx.fillStyle = 'rgba(255,255,255,0.85)'
-    ctx.fillText(top.score > 0 ? 'بگیم — پیشنهاد جلوتر:' : 'بگیم:', right, y)
+    ctx.fillStyle = soft(0.85)
+    ctx.fillText(top.score > 0 ? 'بگوییم (پیشنهاد پیشتاز):' : 'بگوییم:', right, y)
     y -= wide ? 70 : 90
   }
 
   // The loanword, struck through.
   const termSize = fitFont(ctx, word.term, 800, wide ? 92 : 110, contentW - 140)
-  ctx.fillStyle = 'rgba(255,255,255,0.78)'
+  ctx.fillStyle = soft(0.78)
   ctx.fillText(word.term, right, y)
   const termW = ctx.measureText(word.term).width
-  ctx.strokeStyle = '#E25C6E'
+  ctx.strokeStyle = bg.tile ? INK : dark ? '#FF8A80' : '#B3261E'
   ctx.lineWidth = Math.max(6, termSize / 14)
   ctx.lineCap = 'round'
   ctx.beginPath()
@@ -173,7 +203,7 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
   ctx.lineTo(right - termW - 6, y - termSize * 0.33)
   ctx.stroke()
   ctx.font = `600 ${wide ? 34 : 40}px ${FONT}`
-  ctx.fillStyle = 'rgba(255,255,255,0.85)'
+  ctx.fillStyle = soft(0.85)
   ctx.fillText('به‌جای', right, y - termSize * 1.05)
 
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
@@ -183,13 +213,14 @@ export function ShareSheet({ word, onClose }) {
   const canvasRef = useRef(null)
   const [format, setFormat] = useState(FORMATS[0])
   const [bg, setBg] = useState(BACKGROUNDS[0])
+  const thumbs = useMemo(() => Object.fromEntries(BACKGROUNDS.map((b) => [b.key, bgThumb(b)])), [])
   const [blob, setBlob] = useState(null)
   const [url, setUrl] = useState('')
   const [copied, setCopied] = useState(false)
   const origin = window.location.origin
   const link = `${origin}/w/${word.id}`
   const top = word.suggestions?.[0]?.text || word.top?.text
-  const text = top ? `به‌جای «${word.term}» بگوییم «${top}»؟ تو هم در قند پارسی رأی بده:` : `به‌جای «${word.term}» چه بگوییم؟ پیشنهاد بده و رأی بده:`
+  const text = top ? `به‌جای «${word.term}» بگوییم «${top}»؟ پیشنهاد و رأی در قند پارسی:` : `به‌جای «${word.term}» چه بگوییم؟ پیشنهاد و رأی در قند پارسی:`
   const fileName = `ghande-parsi-${word.id}-${format.key}.png`
   const canShareFiles = useMemo(() => {
     try { return !!navigator.canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] }) } catch { return false }
@@ -262,7 +293,7 @@ export function ShareSheet({ word, onClose }) {
               <div className="bg-picks">
                 {BACKGROUNDS.map((b) => (
                   <button key={b.key} className={`bg-pick ${b.key === bg.key ? 'on' : ''}`} onClick={() => setBg(b)} title={b.label} aria-label={b.label}>
-                    <img src={b.src} alt="" loading="lazy" />
+                    <img src={thumbs[b.key]} alt="" />
                   </button>
                 ))}
               </div>

@@ -27,28 +27,27 @@ export default function Contact() {
 
   return (
     <div className="card form-card narrow">
-      <p className="eyebrow">تماس با ما</p>
-      <h1 className="page-title">حرفی داری؟ بگو.</h1>
+      <h1 className="page-title">تماس</h1>
       <p className="muted">
-        پیشنهاد، ایراد، ایده یا هر چیز دیگه. اگه چیزی دیدی که با <Link to="/rules">قوانین</Link> جور نیست،
-        دکمه‌ی «گزارش» زیر همون واژه سریع‌تره.
+        پیشنهاد، ایراد یا هر پیام دیگری. برای محتوایی که با <Link to="/rules">قوانین</Link> جور نیست،
+        دکمه‌ی «گزارش» در صفحه‌ی همان واژه سریع‌تر است.
       </p>
       {sent ? (
         <div className="sent">
-          <p><strong>رسید! 🙏</strong> ممنون که نوشتی. اگه ایمیل گذاشته باشی، جوابت رو همون‌جا می‌دیم.</p>
-          <Link to="/" className="btn btn-ghost">برگرد به واژه‌ها</Link>
+          <p><strong>پیامت رسید.</strong> اگر ایمیل گذاشته باشی، پاسخ را همان‌جا می‌فرستیم.</p>
+          <Link to="/" className="btn btn-ghost">بازگشت به واژه‌ها</Link>
         </div>
       ) : (
         <form className="form" onSubmit={submit}>
           {!user && (
             <div className="two-col">
-              <input className="input" value={form.name} onChange={set('name')} placeholder="اسمت (دلخواه)" maxLength={60} />
-              <input className="input" type="email" dir="ltr" value={form.email} onChange={set('email')} placeholder="ایمیل، اگه جواب می‌خوای" />
+              <input className="input" value={form.name} onChange={set('name')} placeholder="نام (اختیاری)" maxLength={60} />
+              <input className="input" type="email" dir="ltr" value={form.email} onChange={set('email')} placeholder="ایمیل (برای پاسخ)" />
             </div>
           )}
-          <textarea className="input" rows={6} value={form.body} onChange={set('body')} placeholder="پیامت…" minLength={5} maxLength={2000} required />
+          <textarea className="input" rows={6} value={form.body} onChange={set('body')} placeholder="پیام" minLength={5} maxLength={2000} required />
           {err && <p className="form-error">{err}</p>}
-          <button className="btn btn-primary" disabled={busy}>{busy ? '…' : 'بفرست'}</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? '…' : 'ارسال'}</button>
         </form>
       )}
     </div>

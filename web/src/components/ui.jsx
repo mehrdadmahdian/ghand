@@ -4,17 +4,13 @@ import { createPortal } from 'react-dom'
 import { api, faNum, KINDS } from '../api'
 import { useAuth } from '../auth'
 
-export function Logo({ size = 30 }) {
-  // A sugar cube, seen in isometric.
+export function Logo({ mark = true }) {
+  // A plain tile with «ق», and the name set in the site's type.
   return (
-    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden className="logo">
-      <path d="M20 4 35 12.5 20 21 5 12.5Z" fill="var(--sugar-top)" />
-      <path d="M5 12.5 20 21v15L5 27.5Z" fill="var(--sugar-left)" />
-      <path d="M35 12.5 20 21v15l15-8.5Z" fill="var(--sugar-right)" />
-      <circle cx="13" cy="21" r="1.3" fill="#fff" opacity=".7" />
-      <circle cx="26" cy="26" r="1.1" fill="#fff" opacity=".6" />
-      <circle cx="21" cy="12" r="1.2" fill="#fff" opacity=".8" />
-    </svg>
+    <span className="logo">
+      {mark && <span className="logo-mark" aria-hidden>ق</span>}
+      <span className="logo-word">قند پارسی</span>
+    </span>
   )
 }
 
@@ -40,7 +36,7 @@ export function Avatar({ user, size = 40 }) {
 }
 
 export function AuthorChip({ author, official }) {
-  if (official) return <span className="chip chip-official">✦ پیشنهاد قند پارسی</span>
+  if (official) return <span className="chip chip-official">پیشنهاد اولیه</span>
   if (!author) return <span className="chip">ناشناس</span>
   return (
     <Link to={`/u/${author.username}`} className="chip chip-author">
@@ -52,7 +48,7 @@ export function AuthorChip({ author, official }) {
 
 export function KindBadge({ kind }) {
   const k = KINDS[kind] || KINDS.find
-  return <span className={`chip kind kind-${kind}`} title={k.hint}>{kind === 'coin' ? '✦' : '⌕'} {k.label}</span>
+  return <span className={`chip kind kind-${kind}`} title={k.hint}>{k.label}</span>
 }
 
 export function WordCard({ word }) {
@@ -87,13 +83,28 @@ export function WordCard({ word }) {
   )
 }
 
-// Up/down vote control with optimistic update.
-export function Vote({ suggestion, onChange }) {
+// One line in the home list: loanword, leading alternative, counts.
+export function WordRow({ word }) {
+  return (
+    <Link to={`/w/${word.id}`} className="wrow">
+      <span className="wrow-term">{word.term}</span>
+      <span className="wrow-alt">{word.top ? word.top.text : <span className="wrow-none">هنوز پیشنهادی نیست</span>}</span>
+      <span className="wrow-meta">
+        <span>{faNum(word.suggestionCount)} پیشنهاد</span>
+        <span>{faNum(word.voteCount)} رأی</span>
+      </span>
+      <span className={`wrow-kind kind-${word.kind}`}>{word.kind === 'coin' ? KINDS.coin.label : ''}</span>
+      {word.hidden && <span className="chip chip-hidden">پنهان</span>}
+    </Link>
+  )
+}
+
+// Up/down vote with optimistic update.
+function useVote(suggestion, onChange) {
   const { user } = useAuth()
   const nav = useNavigate()
   const [busy, setBusy] = useState(false)
-
-  async function cast(v) {
+  return async function cast(v) {
     if (!user) return nav('/login')
     if (busy) return
     const next = suggestion.myVote === v ? 0 : v
@@ -110,15 +121,32 @@ export function Vote({ suggestion, onChange }) {
       setBusy(false)
     }
   }
+}
 
+const UpIcon = () => <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden><path d="M12 5l7 8h-4.5v6h-5v-6H5z" fill="currentColor" /></svg>
+const DownIcon = () => <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden><path d="M12 19l-7-8h4.5V5h5v6H19z" fill="currentColor" /></svg>
+
+export function Vote({ suggestion, onChange }) {
+  const cast = useVote(suggestion, onChange)
   return (
     <div className="vote" role="group" aria-label="رأی">
-      <button className={`vote-btn up ${suggestion.myVote === 1 ? 'on' : ''}`} onClick={() => cast(1)} aria-label="موافقم">
-        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 5l7 8h-4.5v6h-5v-6H5z" fill="currentColor" /></svg>
-      </button>
+      <button className={`vote-btn up ${suggestion.myVote === 1 ? 'on' : ''}`} onClick={() => cast(1)} aria-label="موافقم"><UpIcon /></button>
       <span className={`vote-score ${suggestion.score > 0 ? 'pos' : suggestion.score < 0 ? 'neg' : ''}`}>{faNum(suggestion.score)}</span>
-      <button className={`vote-btn down ${suggestion.myVote === -1 ? 'on' : ''}`} onClick={() => cast(-1)} aria-label="مخالفم">
-        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 19l-7-8h4.5V5h5v6H19z" fill="currentColor" /></svg>
+      <button className={`vote-btn down ${suggestion.myVote === -1 ? 'on' : ''}`} onClick={() => cast(-1)} aria-label="مخالفم"><DownIcon /></button>
+    </div>
+  )
+}
+
+// Two labelled buttons with their own counts, for the word page.
+export function VotePair({ suggestion, onChange }) {
+  const cast = useVote(suggestion, onChange)
+  return (
+    <div className="vpair" role="group" aria-label="رأی">
+      <button className={`vpair-btn up ${suggestion.myVote === 1 ? 'on' : ''}`} onClick={() => cast(1)} aria-pressed={suggestion.myVote === 1}>
+        <UpIcon /><span>موافق</span><b>{faNum(suggestion.up)}</b>
+      </button>
+      <button className={`vpair-btn down ${suggestion.myVote === -1 ? 'on' : ''}`} onClick={() => cast(-1)} aria-pressed={suggestion.myVote === -1}>
+        <DownIcon /><span>مخالف</span><b>{faNum(suggestion.down)}</b>
       </button>
     </div>
   )
@@ -170,23 +198,23 @@ export function SubscribeBox({ compact }) {
   return (
     <div className={`card subscribe ${compact ? 'compact' : ''}`}>
       <div className="subscribe-text">
-        <strong>{status === 'active' ? 'خبرت می‌کنیم 🙌' : 'واژه‌ی تازه که اومد، خبرت کنیم؟'}</strong>
+        <strong>{status === 'active' ? 'عضو خبرنامه هستی' : 'خبرنامه‌ی واژه‌های تازه'}</strong>
         <p className="muted">
           {status === 'active'
-            ? 'هر وقت واژه‌ی تازه‌ای منتظر رأی بود، روزی حداکثر یک ایمیل برات می‌فرستیم.'
+            ? 'وقتی واژه‌ی تازه‌ای به رأی نیاز داشته باشد، حداکثر روزی یک ایمیل می‌فرستیم.'
             : status === 'pending'
-              ? 'یه ایمیل تأیید برات فرستادیم؛ پیوندش رو باز کن تا شروع کنیم.'
-              : 'روزی حداکثر یک ایمیل، فقط وقتی واژه‌ای منتظر رأی توست. هر وقت خواستی با یک کلیک لغوش کن.'}
+              ? 'ایمیل تأیید فرستاده شد. برای شروع، پیوند داخل آن را باز کن.'
+              : 'حداکثر روزی یک ایمیل، فقط وقتی واژه‌ی تازه‌ای به رأی نیاز دارد. لغوش یک کلیک است.'}
         </p>
       </div>
       {status === 'active' ? (
-        <button className="btn btn-ghost btn-sm" onClick={unsub} disabled={busy}>دیگه نفرست</button>
+        <button className="btn btn-ghost btn-sm" onClick={unsub} disabled={busy}>لغو خبرنامه</button>
       ) : status === 'pending' ? null : user ? (
-        <button className="btn btn-primary btn-sm" onClick={sub} disabled={busy}>آره، خبرم کن</button>
+        <button className="btn btn-primary btn-sm" onClick={sub} disabled={busy}>عضو می‌شوم</button>
       ) : (
         <form className="subscribe-form" onSubmit={sub}>
           <input className="input" type="email" dir="ltr" placeholder="ایمیل" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <button className="btn btn-primary btn-sm" disabled={busy}>خبرم کن</button>
+          <button className="btn btn-primary btn-sm" disabled={busy}>عضویت</button>
         </form>
       )}
       {err && <p className="form-error">{err}</p>}

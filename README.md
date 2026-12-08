@@ -10,7 +10,6 @@
 
 ```bash
 cp .env.example .env        # POSTGRES_PASSWORD را عوض کنید
-./web/scripts/fetch-images.sh   # یک بار: عکس‌های حافظیه و سعدیه از ویکی‌انبار
 docker compose up -d --build
 ```
 

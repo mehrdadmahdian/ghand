@@ -8,7 +8,7 @@ const TABS = [
   { key: 'overview', label: 'نمای کلی' },
   { key: 'reports', label: 'گزارش‌ها' },
   { key: 'users', label: 'کاربرها' },
-  { key: 'words', label: 'رأی‌گیری‌ها' },
+  { key: 'words', label: 'واژه‌ها' },
   { key: 'messages', label: 'پیام‌ها' },
 ]
 
@@ -28,8 +28,8 @@ function Overview({ go }) {
     ['پیام نخوانده', o.unreadMessages, 'messages', o.unreadMessages > 0],
     ['کاربر', o.people, 'users'],
     ['کاربر تازه (۷ روز)', o.newUsersWeek, 'users'],
-    ['رأی‌گیری', o.words, 'words'],
-    ['رأی‌گیری تازه (۷ روز)', o.newWordsWeek, 'words'],
+    ['واژه', o.words, 'words'],
+    ['واژه‌ی تازه (۷ روز)', o.newWordsWeek, 'words'],
     ['پیشنهاد', o.suggestions],
     ['رأی', o.votes],
     ['مسدود', o.blocked, 'users'],
@@ -123,8 +123,8 @@ function Users() {
                 </div>
                 <p className="muted small"><span dir="ltr">{u.email}</span> · عضو از {timeAgo(u.createdAt)}</p>
                 <p className="muted small">
-                  {faNum(u.words)} رأی‌گیری · {faNum(u.suggestions)} پیشنهاد · {faNum(u.votes)} رأی
-                  {u.reported > 0 && <> · <span className="warn-text">{faNum(u.reported)} گزارش روی رأی‌گیری‌هایش</span></>}
+                  {faNum(u.words)} واژه · {faNum(u.suggestions)} پیشنهاد · {faNum(u.votes)} رأی
+                  {u.reported > 0 && <> · <span className="warn-text">{faNum(u.reported)} گزارش روی واژه‌هایش</span></>}
                 </p>
               </div>
               {u.role !== 'admin' && u.id !== me?.id && (

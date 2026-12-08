@@ -39,7 +39,7 @@ func faDigits(n int) string {
 func (s *Server) handleOG(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	data := map[string]string{
-		"Title": "قند پارسی — واژه‌ها را مردم می‌سازند",
+		"Title": "قند پارسی: معادل فارسی واژه‌های فرنگی",
 		"Desc":  "برای واژه‌های بیگانه‌ی روزمره جایگزین فارسی پیشنهاد بده و به بهترین‌ها رأی بده.",
 		"URL":   s.cfg.AppOrigin + "/",
 		"Image": s.cfg.AppOrigin + "/img/og.jpg",
@@ -49,7 +49,7 @@ func (s *Server) handleOG(w http.ResponseWriter, r *http.Request) {
 			data["URL"] = fmt.Sprintf("%s/w/%d", s.cfg.AppOrigin, id)
 			data["Title"] = fmt.Sprintf("به‌جای «%s» چه بگوییم؟", word.Term)
 			if word.Top != nil {
-				data["Desc"] = fmt.Sprintf("پیشنهاد پیشتاز: «%s» · %s پیشنهاد و %s رأی تا امروز. تو هم رأی بده.",
+				data["Desc"] = fmt.Sprintf("پیشنهاد پیشتاز: «%s» · %s پیشنهاد و %s رأی تا امروز.",
 					word.Top.Text, faDigits(word.SuggestionCount), faDigits(word.VoteCount))
 			}
 		}
