@@ -48,7 +48,9 @@ type Word struct {
 	Suggestions     []Suggestion `json:"suggestions,omitempty"`
 	Hidden          bool         `json:"hidden,omitempty"`
 	Kind            string       `json:"kind"`
-	NoNeed          bool         `json:"noNeed"`      // «نیازی به جایگزین نیست»
+	NoNeed          bool         `json:"noNeed"`      // «نیازی به جایگزین نیست» leads
+	NoNeedVotes     int          `json:"noNeedVotes"` // votes for that standing option
+	NoNeedMine      bool         `json:"noNeedMine"`  // filled on the word page
 	RecentVotes     int          `json:"recentVotes"` // votes in the last 7 days
 	Tops            []TopAlt     `json:"tops"`        // up to three leading alternatives
 	CardColor       string       `json:"cardColor"`   // share-card look picked by the owner
@@ -90,7 +92,7 @@ type ListOpts struct {
 }
 
 const wordSelect = `
-SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind, w.card_color, w.card_pattern, w.card_image_id, w.edited_at, w.no_need,
+SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind, w.card_color, w.card_pattern, w.card_image_id, w.edited_at, nn.n > 0 AND nn.n > COALESCE(top.score, 0), nn.n,
        u.username, u.display_name, u.avatar_url,
        (SELECT count(*) FROM suggestions s WHERE s.word_id = w.id) AS sugg_count,
        (SELECT count(*) FROM votes v JOIN suggestions s ON s.id = v.suggestion_id WHERE s.word_id = w.id) AS vote_count,
@@ -111,7 +113,12 @@ LEFT JOIN LATERAL (
     ORDER BY score DESC, s.is_official DESC, s.created_at ASC
     LIMIT 1
 ) top ON TRUE
+LEFT JOIN LATERAL (SELECT count(*)::int AS n FROM no_need_votes x WHERE x.word_id = w.id) nn ON TRUE
 `
+
+// noNeedLeads is true when «نیازی به جایگزین نیست» has votes and no suggestion
+// ties or beats it. Needs the top and nn joins of wordSelect.
+const noNeedLeads = `(nn.n > 0 AND nn.n > COALESCE(top.score, 0))`
 
 func (s *Store) ListWords(ctx context.Context, o ListOpts) ([]Word, error) {
 	order := "w.created_at DESC"
@@ -131,8 +138,8 @@ WHERE ($1 = '' OR w.term ILIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM suggest
   AND ($5 OR w.hidden_at IS NULL)
   AND w.queued_pos IS NULL
   AND ($6 = '' OR w.kind = $6)
-  AND ($7 <> 'empty' OR (NOT w.no_need AND NOT EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id)))
-  AND ($7 <> 'noneed' OR w.no_need)
+  AND ($7 <> 'empty' OR (nn.n = 0 AND NOT EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id)))
+  AND ($7 <> 'noneed' OR ` + noNeedLeads + `)
 ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 	rows, err := s.DB.Query(ctx, q, o.Query, o.CreatedBy, o.Limit, o.Offset, o.IncludeHidden, o.Kind, o.Filter)
 	if err != nil {
@@ -145,7 +152,7 @@ ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 		var un, dn, av, topText *string
 		var topScore *int
 		var tops []byte
-		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops); err != nil {
+		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &w.NoNeedVotes, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops); err != nil {
 			return nil, err
 		}
 		json.Unmarshal(tops, &w.Tops)
@@ -165,7 +172,7 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 	var un, dn, av, topText *string
 	var topScore *int
 	var tops []byte
-	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops)
+	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &w.NoNeedVotes, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -176,6 +183,9 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 	w.Author = author(un, dn, av)
 	if topText != nil {
 		w.Top = &TopAlt{Text: *topText, Score: *topScore}
+	}
+	if viewerID != 0 {
+		s.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM no_need_votes WHERE word_id=$1 AND user_id=$2)`, id, viewerID).Scan(&w.NoNeedMine)
 	}
 	w.Suggestions, err = s.suggestions(ctx, `s.word_id = $1`, id, viewerID)
 	return &w, err
@@ -299,33 +309,41 @@ type FilterCounts struct {
 func (s *Store) FilterCounts(ctx context.Context) (FilterCounts, error) {
 	var c FilterCounts
 	err := s.DB.QueryRow(ctx, `SELECT
-		count(*) FILTER (WHERE NOT w.no_need AND NOT EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id)),
-		count(*) FILTER (WHERE w.no_need)
-		FROM words w WHERE w.hidden_at IS NULL AND w.queued_pos IS NULL`).Scan(&c.Empty, &c.NoNeed)
+		count(*) FILTER (WHERE nn.n = 0 AND top.score IS NULL),
+		count(*) FILTER (WHERE `+noNeedLeads+`)
+		FROM words w
+		LEFT JOIN LATERAL (
+			SELECT COALESCE(SUM(v.value), 0)::int AS score
+			FROM suggestions s LEFT JOIN votes v ON v.suggestion_id = s.id
+			WHERE s.word_id = w.id GROUP BY s.id ORDER BY score DESC LIMIT 1) top ON TRUE
+		LEFT JOIN LATERAL (SELECT count(*)::int AS n FROM no_need_votes x WHERE x.word_id = w.id) nn ON TRUE
+		WHERE w.hidden_at IS NULL AND w.queued_pos IS NULL`).Scan(&c.Empty, &c.NoNeed)
 	return c, err
 }
 
-// SetNoNeed marks a word «نیازی به جایگزین نیست» or clears it. Staff may do it
-// any time; the author only while nobody has voted.
-func (s *Store) SetNoNeed(ctx context.Context, id, userID int64, staff, value bool) error {
-	var owner *int64
-	var votes int
-	err := s.DB.QueryRow(ctx, `SELECT w.created_by,
-		(SELECT count(*) FROM votes v JOIN suggestions sg ON sg.id=v.suggestion_id WHERE sg.word_id=w.id)::int
-		FROM words w WHERE w.id=$1 AND w.hidden_at IS NULL`, id).Scan(&owner, &votes)
+// VoteNoNeed adds or takes back one person's vote for «نیازی به جایگزین نیست»
+// and returns the word's new count and status.
+func (s *Store) VoteNoNeed(ctx context.Context, wordID, userID int64, on bool) (votes int, leads bool, err error) {
+	var ok bool
+	if err = s.DB.QueryRow(ctx, `SELECT true FROM words WHERE id=$1 AND hidden_at IS NULL AND queued_pos IS NULL`, wordID).Scan(&ok); err != nil {
+		return 0, false, notFound(err)
+	}
+	if on {
+		_, err = s.DB.Exec(ctx, `INSERT INTO no_need_votes (word_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, wordID, userID)
+	} else {
+		_, err = s.DB.Exec(ctx, `DELETE FROM no_need_votes WHERE word_id=$1 AND user_id=$2`, wordID, userID)
+	}
 	if err != nil {
-		return notFound(err)
+		return 0, false, err
 	}
-	if !staff {
-		if owner == nil || *owner != userID {
-			return ErrForbidden
-		}
-		if votes > 0 {
-			return ErrLocked
-		}
-	}
-	_, err = s.DB.Exec(ctx, `UPDATE words SET no_need=$2 WHERE id=$1`, id, value)
-	return err
+	err = s.DB.QueryRow(ctx, `SELECT nn.n, `+noNeedLeads+` FROM words w
+		LEFT JOIN LATERAL (
+			SELECT COALESCE(SUM(v.value), 0)::int AS score
+			FROM suggestions s LEFT JOIN votes v ON v.suggestion_id = s.id
+			WHERE s.word_id = w.id GROUP BY s.id ORDER BY score DESC LIMIT 1) top ON TRUE
+		LEFT JOIN LATERAL (SELECT count(*)::int AS n FROM no_need_votes x WHERE x.word_id = w.id) nn ON TRUE
+		WHERE w.id=$1`, wordID).Scan(&votes, &leads)
+	return votes, leads, err
 }
 
 // OwnerEditWord lets the author change their word. The term and kind can only

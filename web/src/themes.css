@@ -143,3 +143,10 @@
   .hm-filters { order: 3; width: 100%; border: 0; padding: 0; }
   .hm-kinds button { white-space: nowrap; }
 }
+
+/* Suggestions may be phrases: keep long ones inside tiles. */
+.tile .tile-alt { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.tile-main { min-width: 0; }
+.tile-rest li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.wp-nn .wp-text { color: var(--ink-2); }
+.wp-nn { border-top-style: dashed; }
