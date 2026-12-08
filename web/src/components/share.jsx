@@ -589,6 +589,13 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
     try { return !!navigator.canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] }) } catch { return false }
   }, [])
   const canShare = typeof navigator.share === 'function'
+  // Desktop browsers can't attach a file to a post through a link, but most can
+  // put the image on the clipboard: copy it, open the composer, paste.
+  const canCopyImage = typeof window.ClipboardItem === 'function' && !!navigator.clipboard?.write
+  // Previews (the card under a link) need a public address; x.com and Telegram
+  // can't fetch a page from localhost.
+  const isLocal = /^(localhost|127\.|0\.0\.0\.0|\[::1\]|192\.168\.|10\.)/.test(window.location.hostname)
+  const [imgCopied, setImgCopied] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -656,6 +663,28 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
     if (what !== 'link' && canShareFiles && blob) data.files = [new File([blob], fileName, { type: 'image/png' })]
     if (what !== 'image') { data.text = text; data.url = link }
     try { await navigator.share(data) } catch { /* cancelled */ }
+  }
+
+  async function copyImage() {
+    if (!blob) return false
+    try {
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })])
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  // Image and link together on a site without a share sheet: put the image on
+  // the clipboard first, then open the composer with the text and link.
+  async function openWithImage(e, i) {
+    if (what === 'link' || !canCopyImage) return
+    e.preventDefault()
+    const win = window.open('about:blank', '_blank', 'noopener=no')
+    const ok = await copyImage()
+    setImgCopied(ok ? i.label : '')
+    if (win) win.location.href = i.href
+    else window.open(i.href, '_blank', 'noopener')
   }
 
   async function copyLink() {
@@ -747,18 +776,36 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
                   دانلود تصویر
                 </a>
               )}
+              {what !== 'link' && canCopyImage && (
+                <button className="btn btn-ghost" disabled={!blob} onClick={async () => setImgCopied((await copyImage()) ? 'copy' : '')}>
+                  {imgCopied === 'copy' ? 'تصویر کپی شد ✓' : 'کپی تصویر'}
+                </button>
+              )}
               {what !== 'image' && (
                 <button className="btn btn-ghost" onClick={copyLink}>{copied ? 'برداشته شد ✓' : what === 'link' ? 'رونوشت پیوند' : 'رونوشت متن و پیوند'}</button>
               )}
             </div>
+            {what !== 'link' && (
+              <p className="muted small">اینستاگرام پیوند را در پست نمی‌پذیرد: تصویر را دانلود کن یا {canShareFiles ? 'با «فرستادن…» مستقیم به اینستاگرام بفرست' : 'روی گوشی با «فرستادن…» مستقیم بفرست'} و پیوند را در استوری (برچسب پیوند) یا بیو بگذار.</p>
+            )}
             {what !== 'image' && (
               <>
                 <div className="intents">
                   {intents.map((i) => (
-                    <a key={i.label} href={i.href} target="_blank" rel="noopener noreferrer">{i.label}</a>
+                    <a key={i.label} href={i.href} target="_blank" rel="noopener noreferrer" onClick={(e) => openWithImage(e, i)}>{i.label}</a>
                   ))}
                 </div>
-                <p className="muted small">پیوند در تلگرام، ایکس و واتس‌اپ با تصویر کارت این واژه نشان داده می‌شود.</p>
+                {imgCopied && imgCopied !== 'copy' && (
+                  <p className="share-hint">تصویر کپی شد. در پنجره‌ی {imgCopied} که باز شد، ⌘V یا Ctrl+V بزن تا تصویر هم کنار متن و پیوند بنشیند.</p>
+                )}
+                {what === 'both' && canCopyImage && !imgCopied && (
+                  <p className="muted small">با زدن هر کدام، تصویر کپی می‌شود و پنجره‌ی نوشتن با متن و پیوند باز می‌شود؛ فقط تصویر را آنجا بچسبان.</p>
+                )}
+                {isLocal ? (
+                  <p className="share-hint">سایت الان روی {window.location.host} است و ایکس و تلگرام به آن دسترسی ندارند؛ پس زیر پیوند پیش‌نمایشی نمی‌آید و پیوند برای دیگران باز نمی‌شود. روی دامنه‌ی واقعی هر دو کار می‌کنند.</p>
+                ) : (
+                  <p className="muted small">پیوند در تلگرام، ایکس و واتس‌اپ با تصویر کارت این واژه نشان داده می‌شود.</p>
+                )}
               </>
             )}
           </div>
