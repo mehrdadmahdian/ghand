@@ -55,6 +55,212 @@ export const BACKGROUNDS = [
       }
     },
   },
+
+  // ── Iranian motifs, drawn as quiet line art in the same three colours ──
+  {
+    key: 'girih', label: 'گره', dark: false,
+    draw: (ctx, w, h) => {
+      fill(ctx, w, h, PAPER)
+      const c = Math.min(w, h) / 6
+      const star = (x, y, r) => {
+        // Eight-pointed star (khatam): two squares, one turned 45°.
+        for (const rot of [0, Math.PI / 4]) {
+          ctx.beginPath()
+          for (let i = 0; i < 4; i++) {
+            const a = rot + (i * Math.PI) / 2 + Math.PI / 4
+            const px = x + r * Math.cos(a), py = y + r * Math.sin(a)
+            i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)
+          }
+          ctx.closePath()
+          ctx.stroke()
+        }
+      }
+      ctx.lineWidth = Math.max(1, w / 400)
+      for (let y = 0, row = 0; y <= h + c; y += c, row++) {
+        for (let x = (row % 2) * (c / 2); x <= w + c; x += c) {
+          ctx.strokeStyle = 'rgba(28,26,22,0.2)'
+          star(x, y, c * 0.42)
+          ctx.strokeStyle = 'rgba(184,67,42,0.35)'
+          ctx.beginPath(); ctx.arc(x, y, c * 0.12, 0, Math.PI * 2); ctx.stroke()
+        }
+      }
+    },
+  },
+  {
+    key: 'arches', label: 'طاق‌ها', dark: true,
+    draw: (ctx, w, h) => {
+      fill(ctx, w, h, INK)
+      // An arcade of pointed (Persian) arches along the top.
+      const n = 5, aw = w / n, ah = Math.min(h * 0.42, aw * 1.9)
+      const arch = (x, y, wd, ht) => {
+        const r = wd * 0.62
+        ctx.beginPath()
+        ctx.moveTo(x, y + ht)
+        ctx.lineTo(x, y + ht * 0.45)
+        ctx.arc(x + r, y + ht * 0.45, r, Math.PI, Math.PI + Math.acos((r - wd / 2) / r) * 1.0)
+        ctx.lineTo(x + wd / 2, y)
+        ctx.moveTo(x + wd, y + ht)
+        ctx.lineTo(x + wd, y + ht * 0.45)
+        ctx.arc(x + wd - r, y + ht * 0.45, r, 0, -Math.acos((r - wd / 2) / r), true)
+        ctx.lineTo(x + wd / 2, y)
+        ctx.stroke()
+      }
+      ctx.lineWidth = Math.max(1.5, w / 360)
+      for (let i = 0; i < n; i++) {
+        const x = i * aw + aw * 0.12, wd = aw * 0.76
+        ctx.strokeStyle = i === 2 ? 'rgba(184,67,42,0.9)' : 'rgba(242,237,227,0.22)'
+        arch(x, h * 0.06, wd, ah)
+        ctx.strokeStyle = 'rgba(242,237,227,0.1)'
+        arch(x + wd * 0.14, h * 0.06 + ah * 0.16, wd * 0.72, ah * 0.84)
+      }
+      ctx.fillStyle = 'rgba(242,237,227,0.08)'
+      ctx.fillRect(0, h * 0.06 + ah, w, Math.max(2, h / 300))
+    },
+  },
+  {
+    key: 'columns', label: 'تخت جمشید', dark: false,
+    draw: (ctx, w, h) => {
+      fill(ctx, w, h, PAPER)
+      // A row of columns with paired-animal capitals, reduced to blocks.
+      const n = 6, gap = w / n, top = h * 0.07, colH = h * 0.36
+      for (let i = 0; i < n; i++) {
+        const x = gap * (i + 0.5), cw = gap * 0.14
+        const broken = i === 1 || i === 4
+        const ht = broken ? colH * 0.55 : colH
+        ctx.fillStyle = 'rgba(28,26,22,0.1)'
+        ctx.fillRect(x - cw / 2, top + colH - ht, cw, ht)
+        for (let f = 1; f < 4; f++) {
+          ctx.fillStyle = 'rgba(28,26,22,0.06)'
+          ctx.fillRect(x - cw / 2 + (cw * f) / 4 - 1, top + colH - ht, 2, ht)
+        }
+        if (!broken) {
+          ctx.fillStyle = i === 2 ? 'rgba(184,67,42,0.75)' : 'rgba(28,26,22,0.16)'
+          const capW = gap * 0.5, capH = gap * 0.12
+          ctx.fillRect(x - capW / 2, top, capW, capH)
+          ctx.beginPath(); ctx.arc(x - capW / 2, top + capH / 2, capH / 2, 0, Math.PI * 2); ctx.fill()
+          ctx.beginPath(); ctx.arc(x + capW / 2, top + capH / 2, capH / 2, 0, Math.PI * 2); ctx.fill()
+        }
+        ctx.fillStyle = 'rgba(28,26,22,0.14)'
+        ctx.fillRect(x - cw, top + colH, cw * 2, Math.max(3, h / 200))
+      }
+      ctx.fillStyle = 'rgba(28,26,22,0.12)'
+      ctx.fillRect(0, top + colH + Math.max(3, h / 200), w, Math.max(2, h / 400))
+    },
+  },
+  {
+    key: 'garden', label: 'باغ ایرانی', dark: false,
+    draw: (ctx, w, h) => {
+      fill(ctx, w, h, PAPER)
+      // Chahar-bagh plan: four beds, crossing water channels, a central pool.
+      const s = Math.min(w, h) * 0.8, x0 = (w - s) / 2, y0 = (h - s) / 2
+      ctx.lineWidth = Math.max(1.5, w / 360)
+      ctx.strokeStyle = 'rgba(28,26,22,0.14)'
+      ctx.strokeRect(x0, y0, s, s)
+      ctx.strokeRect(x0 + s * 0.04, y0 + s * 0.04, s * 0.92, s * 0.92)
+      ctx.fillStyle = 'rgba(184,67,42,0.12)'
+      ctx.fillRect(x0 + s * 0.47, y0 + s * 0.04, s * 0.06, s * 0.92)
+      ctx.fillRect(x0 + s * 0.04, y0 + s * 0.47, s * 0.92, s * 0.06)
+      ctx.fillStyle = 'rgba(28,26,22,0.07)'
+      for (let gx = 0; gx < 8; gx++) for (let gy = 0; gy < 8; gy++) {
+        if (gx === 3 || gx === 4 || gy === 3 || gy === 4) continue
+        ctx.beginPath(); ctx.arc(x0 + s * (0.1 + gx * 0.114), y0 + s * (0.1 + gy * 0.114), s * 0.022, 0, Math.PI * 2); ctx.fill()
+      }
+      ctx.beginPath()
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4 + Math.PI / 8
+        const px = w / 2 + s * 0.09 * Math.cos(a), py = h / 2 + s * 0.09 * Math.sin(a)
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)
+      }
+      ctx.closePath()
+      ctx.fillStyle = PAPER; ctx.fill()
+      ctx.strokeStyle = 'rgba(184,67,42,0.6)'; ctx.stroke()
+    },
+  },
+  {
+    key: 'shamseh', label: 'شمسه', dark: true, tile: true,
+    draw: (ctx, w, h) => {
+      fill(ctx, w, h, RED)
+      // Sunburst medallion (shamseh) rising from the top edge.
+      const cx = w / 2, cy = h * 0.12, R = Math.min(w, h) * 0.46
+      ctx.lineWidth = Math.max(1.5, w / 360)
+      ctx.strokeStyle = 'rgba(242,237,227,0.28)'
+      const petals = 24
+      ctx.beginPath()
+      for (let i = 0; i <= petals * 2; i++) {
+        const a = (i * Math.PI) / petals
+        const r = i % 2 ? R : R * 0.78
+        const px = cx + r * Math.cos(a), py = cy + r * Math.sin(a)
+        i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)
+      }
+      ctx.stroke()
+      for (const k of [0.62, 0.44, 0.26]) {
+        ctx.beginPath(); ctx.arc(cx, cy, R * k, 0, Math.PI * 2); ctx.stroke()
+      }
+      ctx.strokeStyle = 'rgba(242,237,227,0.14)'
+      for (let i = 0; i < petals; i++) {
+        const a = (i * Math.PI * 2) / petals
+        ctx.beginPath(); ctx.moveTo(cx + R * 0.26 * Math.cos(a), cy + R * 0.26 * Math.sin(a))
+        ctx.lineTo(cx + R * 0.62 * Math.cos(a), cy + R * 0.62 * Math.sin(a)); ctx.stroke()
+      }
+    },
+  },
+  {
+    key: 'mehrab', label: 'محراب', dark: true,
+    draw: (ctx, w, h) => {
+      fill(ctx, w, h, INK)
+      // A tall pointed arch framing the whole card, with an inner keyline.
+      const frame = (m, color) => {
+        const x = m, wd = w - 2 * m, top = m, r = wd * 0.62, spring = top + wd * 0.75
+        const t = Math.acos((r - wd / 2) / r)
+        ctx.strokeStyle = color
+        ctx.beginPath()
+        ctx.moveTo(x, h - m)
+        ctx.lineTo(x, spring)
+        ctx.arc(x + r, spring, r, Math.PI, Math.PI + t)
+        ctx.moveTo(x + wd, h - m)
+        ctx.lineTo(x + wd, spring)
+        ctx.arc(x + wd - r, spring, r, 0, -t, true)
+        ctx.stroke()
+      }
+      const u = Math.min(w, h)
+      ctx.lineWidth = Math.max(1.5, u / 300)
+      frame(u * 0.04, 'rgba(242,237,227,0.22)')
+      frame(u * 0.065, 'rgba(184,67,42,0.8)')
+      ctx.lineWidth = Math.max(1, u / 600)
+      frame(u * 0.085, 'rgba(242,237,227,0.1)')
+    },
+  },
+  {
+    key: 'azadi', label: 'آزادی', dark: false,
+    draw: (ctx, w, h) => {
+      fill(ctx, w, h, PAPER)
+      // A tower with a pointed arch, reduced to a few lines.
+      const u = Math.min(w, h), bw = u * 0.66, bh = u * 0.5
+      const cx = w * 0.3, base = h * 0.08 + bh
+      ctx.lineWidth = Math.max(1.5, u / 320)
+      ctx.strokeStyle = 'rgba(28,26,22,0.16)'
+      ctx.beginPath()
+      ctx.moveTo(cx - bw / 2, base)
+      ctx.quadraticCurveTo(cx - bw * 0.2, base - bh * 0.45, cx - bw * 0.16, base - bh)
+      ctx.lineTo(cx + bw * 0.16, base - bh)
+      ctx.quadraticCurveTo(cx + bw * 0.2, base - bh * 0.45, cx + bw / 2, base)
+      ctx.strokeRect(cx - bw * 0.2, base - bh * 1.12, bw * 0.4, bh * 0.12)
+      ctx.stroke()
+      ctx.strokeStyle = 'rgba(184,67,42,0.65)'
+      ctx.beginPath()
+      ctx.moveTo(cx - bw * 0.3, base)
+      ctx.quadraticCurveTo(cx - bw * 0.1, base - bh * 0.3, cx, base - bh * 0.55)
+      ctx.quadraticCurveTo(cx + bw * 0.1, base - bh * 0.3, cx + bw * 0.3, base)
+      ctx.stroke()
+      ctx.strokeStyle = 'rgba(28,26,22,0.1)'
+      for (let i = 1; i <= 3; i++) {
+        const y = base - bh * (0.66 + i * 0.08)
+        ctx.beginPath(); ctx.moveTo(cx - bw * 0.15, y); ctx.lineTo(cx + bw * 0.15, y); ctx.stroke()
+      }
+      ctx.fillStyle = 'rgba(28,26,22,0.12)'
+      ctx.fillRect(0, base, w, Math.max(2, u / 400))
+    },
+  },
 ]
 
 export function bgThumb(bg) {

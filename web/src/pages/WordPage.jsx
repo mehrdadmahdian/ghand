@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, faNum, KINDS, REPORT_REASONS, timeAgo } from '../api'
 import { useAuth } from '../auth'
-import { AuthorChip, Modal, VotePair } from '../components/ui'
+import { AuthorChip, Modal, VoteButton } from '../components/ui'
 import { ShareSheet } from '../components/share'
 
 function ReportDialog({ word, onClose }) {
@@ -69,8 +69,15 @@ export default function WordPage() {
 
   const suggestions = word.suggestions || []
   const totalVotes = suggestions.reduce((n, s) => n + s.up + s.down, 0)
-  const positive = suggestions.reduce((n, s) => n + Math.max(0, s.score), 0)
-  const share = (s) => (positive ? Math.round((Math.max(0, s.score) / positive) * 100) : 0)
+  const positive = suggestions.reduce((n, s) => n + s.up, 0)
+  const share = (s) => (positive ? Math.round((s.up / positive) * 100) : 0)
+  // The word's example sentence with this suggestion in place of the loanword.
+  const example = (s) => {
+    const ctx = (word.context || '').replace(/^مثلاً\s*[:：]\s*/, '')
+    if (!ctx.includes(word.term)) return null
+    const parts = ctx.split(word.term)
+    return parts.flatMap((p, i) => (i ? [<strong key={i}>{s.text}</strong>, p] : [p]))
+  }
   const coin = word.kind === 'coin'
 
   function update(s) {
@@ -143,19 +150,20 @@ export default function WordPage() {
         {suggestions.length === 0 && <div className="empty">هنوز پیشنهادی ثبت نشده.</div>}
         <ol className="wp-list">
           {suggestions.map((s, i) => (
-            <li key={s.id} className={`wp-item ${i === 0 && s.score > 0 ? 'is-lead' : ''}`}>
+            <li key={s.id} className={`wp-item ${i === 0 && s.up > 0 ? 'is-lead' : ''}`}>
               <span className="wp-rank">{faNum(i + 1)}</span>
               <div className="wp-body">
                 <div className="wp-line">
                   <span className="wp-text">{s.text}</span>
-                  {positive > 0 && <span className="wp-pct">٪{faNum(share(s))}</span>}
+                  <VoteButton suggestion={s} onChange={update} />
                 </div>
-                <div className="wp-bar"><span style={{ width: `${share(s)}%` }} /></div>
-                {s.note && <p className="wp-note">{s.note}</p>}
+                {example(s) ? <p className="wp-example">{example(s)}</p> : s.note && <p className="wp-example">{s.note}</p>}
+                {example(s) && s.note && <p className="wp-note">{s.note}</p>}
                 <div className="wp-foot">
+                  <div className="wp-bar"><span style={{ width: `${share(s)}%` }} /></div>
+                  {positive > 0 && <span className="wp-pct">٪{faNum(share(s))}</span>}
                   <span className="wp-author">{s.isOfficial ? 'پیشنهاد اولیه' : s.author ? <Link to={`/u/${s.author.username}`}>{s.author.displayName}</Link> : 'ناشناس'}</span>
                   {user?.isAdmin && <button className="link-danger" onClick={() => removeSuggestion(s)}>پاک کن</button>}
-                  <VotePair suggestion={s} onChange={update} />
                 </div>
               </div>
             </li>

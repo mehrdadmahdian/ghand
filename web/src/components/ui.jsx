@@ -83,6 +83,54 @@ export function WordCard({ word }) {
   )
 }
 
+// A tile in the home grid. size: 'xl' | 'wide' | 'n'.
+export function WordTile({ word, size = 'n', hot, fresh }) {
+  const tops = word.tops?.length ? word.tops : word.top ? [word.top] : []
+  const positive = tops.reduce((n, t) => n + Math.max(0, t.score), 0)
+  const pct = (t) => (positive ? Math.round((Math.max(0, t.score) / positive) * 100) : 0)
+  const lead = tops[0]
+  const rest = size === 'xl' ? tops.slice(1, 3) : size === 'wide' ? tops.slice(1, 2) : []
+  return (
+    <Link to={`/w/${word.id}`} className={`tile tile-${size}`}>
+      <div className="tile-top">
+        <span className="tile-term">{word.term}</span>
+        <span className="tile-badges">
+          {hot && <span className="tile-badge hot">داغ</span>}
+          {fresh && <span className="tile-badge">تازه</span>}
+          {word.kind === 'coin' && <span className="tile-badge">واژه‌سازی</span>}
+          {word.hidden && <span className="tile-badge">پنهان</span>}
+        </span>
+      </div>
+      <div className="tile-main">
+        {lead ? (
+          <>
+            <span className="tile-alt">{lead.text}</span>
+            {positive > 0 && size !== 'n' && <span className="tile-pct">٪{faNum(pct(lead))}</span>}
+          </>
+        ) : (
+          <span className="tile-none">منتظر اولین پیشنهاد</span>
+        )}
+      </div>
+      {rest.length > 0 && (
+        <ul className="tile-rest">
+          {rest.map((t) => (
+            <li key={t.text}>
+              <span>{t.text}</span>
+              <i style={{ '--w': `${pct(t)}%` }} />
+              {positive > 0 && <b>٪{faNum(pct(t))}</b>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="tile-meta">
+        <span>{faNum(word.suggestionCount)} پیشنهاد</span>
+        <span>{faNum(word.voteCount)} رأی</span>
+        {word.recentVotes > 0 && size !== 'n' && <span>{faNum(word.recentVotes)} رأی این هفته</span>}
+      </div>
+    </Link>
+  )
+}
+
 // One line in the home list: loanword, leading alternative, counts.
 export function WordRow({ word }) {
   return (
@@ -134,6 +182,18 @@ export function Vote({ suggestion, onChange }) {
       <span className={`vote-score ${suggestion.score > 0 ? 'pos' : suggestion.score < 0 ? 'neg' : ''}`}>{faNum(suggestion.score)}</span>
       <button className={`vote-btn down ${suggestion.myVote === -1 ? 'on' : ''}`} onClick={() => cast(-1)} aria-label="مخالفم"><DownIcon /></button>
     </div>
+  )
+}
+
+// One quiet vote toggle with its count, for the word page.
+export function VoteButton({ suggestion, onChange }) {
+  const cast = useVote(suggestion, onChange)
+  const on = suggestion.myVote === 1
+  return (
+    <button className={`vbtn ${on ? 'on' : ''}`} onClick={() => cast(1)} aria-pressed={on} aria-label={on ? 'پس گرفتن رأی' : 'رأی به این پیشنهاد'}>
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden><path d="M12 5l7 8h-4.5v6h-5v-6H5z" fill="currentColor" /></svg>
+      <b>{faNum(suggestion.up)}</b>
+    </button>
   )
 }
 

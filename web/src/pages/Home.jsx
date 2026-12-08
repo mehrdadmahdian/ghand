@@ -1,21 +1,49 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, faNum } from '../api'
-import { SubscribeBox, WordRow } from '../components/ui'
+import { SubscribeBox, WordRow, WordTile } from '../components/ui'
 
 const sorts = [
-  { key: 'top', label: 'پررأی‌ترین' },
-  { key: 'new', label: 'تازه‌ترین' },
+  { key: 'hot', label: 'داغ' },
+  { key: 'new', label: 'تازه' },
+  { key: 'top', label: 'پررأی' },
   { key: 'open', label: 'نیازمند رأی' },
 ]
+
 const kinds = [
   { key: '', label: 'همه' },
   { key: 'find', label: 'معادل‌یابی' },
   { key: 'coin', label: 'واژه‌سازی' },
 ]
 
+const DAY = 24 * 60 * 60 * 1000
+const heat = (w) => w.voteCount + 3 * (w.recentVotes || 0)
+
+// Tile size and badges for one loaded page: within each page the two
+// hottest words get big tiles and the next four wide ones, so the grid keeps a
+// rhythm while scrolling and earlier tiles never change size.
+function layoutPage(words) {
+  const byHeat = [...words].sort((a, b) => heat(b) - heat(a))
+  const byRecent = [...words].sort((a, b) => (b.recentVotes || 0) - (a.recentVotes || 0))
+  const out = {}
+  for (const w of words) {
+    const r = byHeat.indexOf(w)
+    out[w.id] = {
+      size: heat(w) === 0 ? 'n' : r < 2 ? 'xl' : r < 6 ? 'wide' : 'n',
+      hot: byRecent.indexOf(w) < 3 && (w.recentVotes || 0) >= 3,
+      fresh: Date.now() - new Date(w.createdAt).getTime() < 2 * DAY && w.voteCount < 20,
+    }
+  }
+  return out
+}
+
 export default function Home() {
-  const [sort, setSort] = useState('top')
+  const [sort, setSort] = useState('hot')
+  const [view, setView] = useState(() => localStorage.getItem('homeView') || 'cards')
+  const [layout, setLayout] = useState({})
+  const sentinel = useRef(null)
+  const loading = useRef(false)
+  useEffect(() => { localStorage.setItem('homeView', view) }, [view])
   const [kind, setKind] = useState('')
   const [q, setQ] = useState('')
   const [words, setWords] = useState(null)
@@ -31,6 +59,7 @@ export default function Home() {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => {
       api.words({ sort, q, kind }).then((d) => {
+        setLayout(layoutPage(d.words))
         setWords(d.words)
         setMore(d.words.length === 20)
       }).catch(() => setWords([]))
@@ -39,10 +68,25 @@ export default function Home() {
   }, [sort, q, kind])
 
   async function loadMore() {
-    const d = await api.words({ sort, q, kind, offset: words.length })
-    setWords((w) => [...w, ...d.words])
-    setMore(d.words.length === 20)
+    if (loading.current || !words) return
+    loading.current = true
+    try {
+      const d = await api.words({ sort, q, kind, offset: words.length })
+      setLayout((l) => ({ ...l, ...layoutPage(d.words) }))
+      setWords((w) => [...w, ...d.words])
+      setMore(d.words.length === 20)
+    } finally {
+      loading.current = false
+    }
   }
+
+  // Keep loading while the end of the list is near the screen.
+  useEffect(() => {
+    if (!more || !sentinel.current) return
+    const io = new IntersectionObserver((es) => es[0].isIntersecting && loadMore(), { rootMargin: '600px' })
+    io.observe(sentinel.current)
+    return () => io.disconnect()
+  })
 
   return (
     <>
@@ -72,18 +116,21 @@ export default function Home() {
               </button>
             ))}
           </div>
-          <div className="hm-kinds" role="group" aria-label="نوع">
-            {kinds.map((k) => (
-              <button key={k.key} className={kind === k.key ? 'on' : ''} onClick={() => setKind(k.key)}>{k.label}</button>
-            ))}
+          <div className="hm-tools">
+            <div className="hm-kinds" role="group" aria-label="نوع">
+              {kinds.map((k) => (
+                <button key={k.key} className={kind === k.key ? 'on' : ''} onClick={() => setKind(k.key)}>{k.label}</button>
+              ))}
+            </div>
+            <div className="hm-view" role="group" aria-label="نما">
+              <button className={view === 'cards' ? 'on' : ''} onClick={() => setView('cards')} aria-label="نمای کارتی" title="نمای کارتی">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path fill="currentColor" d="M3 3h8v10H3zm10 0h8v6h-8zM3 15h8v6H3zm10-4h8v10h-8z" /></svg>
+              </button>
+              <button className={view === 'table' ? 'on' : ''} onClick={() => setView('table')} aria-label="نمای جدولی" title="نمای جدولی">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path fill="currentColor" d="M3 4h18v3H3zm0 6.5h18v3H3zM3 17h18v3H3z" /></svg>
+              </button>
+            </div>
           </div>
-        </div>
-
-        <div className="wrow wrow-head" aria-hidden>
-          <span className="wrow-term">واژه</span>
-          <span className="wrow-alt">پیشنهاد پیشتاز</span>
-          <span className="wrow-meta" />
-          <span className="wrow-kind" />
         </div>
 
         {words === null ? (
@@ -92,17 +139,27 @@ export default function Home() {
           <div className="empty">
             {q ? <>«{q}» هنوز مطرح نشده. <Link to="/new">طرحش کن</Link>.</> : 'هنوز واژه‌ای نیست.'}
           </div>
+        ) : view === 'cards' ? (
+          <div className="tiles">
+            {words.map((w) => <WordTile key={w.id} word={w} {...(layout[w.id] || {})} />)}
+          </div>
         ) : (
           <>
+            <div className="wrow wrow-head" aria-hidden>
+              <span className="wrow-term">واژه</span>
+              <span className="wrow-alt">پیشنهاد پیشتاز</span>
+              <span className="wrow-meta" />
+              <span className="wrow-kind" />
+            </div>
             <div className="wrows">
               {words.map((w) => <WordRow key={w.id} word={w} />)}
             </div>
-            {more && (
-              <div className="center">
-                <button className="btn btn-ghost" onClick={loadMore}>بیشتر</button>
-              </div>
-            )}
           </>
+        )}
+        {words && more && (
+          <div className="center" ref={sentinel}>
+            <button className="btn btn-ghost" onClick={loadMore}>بیشتر</button>
+          </div>
         )}
       </section>
 
