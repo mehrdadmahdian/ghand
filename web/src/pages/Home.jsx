@@ -47,7 +47,7 @@ export default function Home() {
   return (
     <>
       <section className="photo-hero bleed">
-        <img className="photo-hero-img" src="/img/hafez.jpg" alt="" fetchpriority="high" />
+        <img className="photo-hero-img" src="/img/hafez.jpg" alt="" fetchPriority="high" />
         <div className="photo-hero-veil" />
         <div className="photo-hero-inner">
           <p className="eyebrow on-photo">واژه‌یابی گروهی</p>

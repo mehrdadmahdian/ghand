@@ -1,7 +1,7 @@
 /* ─────────────────────────────────────────────────────────────
    Paper: quiet editorial look. Warm paper ground, black ink, big
    type, thin rules, one accent colour, almost no decoration.
-   Three accent options for review: [data-palette="a|b|c"].
+   Accent: Shiraz turquoise tile.
    ───────────────────────────────────────────────────────────── */
 :root {
   --paper: #eeebe4;
@@ -12,7 +12,7 @@
   --rule: rgba(20, 20, 20, 0.14);
   --rule-strong: #141414;
 
-  --accent: #0e7c78;       /* a: turquoise tile */
+  --accent: #0e7c78;       /* turquoise tile */
   --accent-ink: #ffffff;
   --accent-soft: rgba(14, 124, 120, 0.12);
 
@@ -37,8 +37,6 @@
   --shadow: none;
   --shadow-lg: none;
 }
-:root[data-palette="b"] { --accent: #2a44b0; --accent-soft: rgba(42, 68, 176, 0.11); }   /* lapis */
-:root[data-palette="c"] { --accent: #c47a00; --accent-soft: rgba(196, 122, 0, 0.13); --paper: #efeae0; --paper-2: #e7e0d2; } /* saffron */
 
 @media (prefers-color-scheme: dark) {
   :root {
@@ -53,8 +51,6 @@
     --line-2: rgba(239, 235, 227, 0.24);
     --accent: #3cb8b2;
   }
-  :root[data-palette="b"] { --accent: #8ea2ff; }
-  :root[data-palette="c"] { --accent: #f0a42a; }
 }
 
 body { background: var(--paper); color: var(--ink); line-height: 1.85; }
@@ -187,3 +183,16 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
   .word-hero-img { display: none; }
   .grid > .rise { padding-inline: 0; }
 }
+
+.bg-pick-paper { display: grid; place-items: center; width: 100%; height: 100%; background: #eeebe4; color: #141414; font-weight: 800; font-size: 0.8rem; border-bottom: 3px solid var(--accent); }
+
+/* Share sheet, flattened */
+.sheet { border-radius: 6px; }
+.seg { border-radius: 0; background: transparent; border-bottom: 1px solid var(--rule); padding: 0; }
+.seg button { border-radius: 0; box-shadow: none !important; background: transparent !important; border-bottom: 2px solid transparent; }
+.seg button.on, .seg button[aria-pressed="true"] { border-bottom-color: var(--ink); color: var(--ink); }
+.bg-pick { border-radius: 4px; }
+.bg-pick.on { border-color: var(--ink); box-shadow: none; }
+.bg-pick img { filter: grayscale(1); }
+.intents a, .intents button { border-radius: 4px; background: transparent; border: 1px solid var(--rule); box-shadow: none; }
+.card-preview { border-radius: 4px; }

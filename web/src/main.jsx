@@ -7,9 +7,6 @@ import './paper.css'
 import App from './App'
 import { AuthProvider } from './auth'
 
-const pal = new URLSearchParams(location.search).get('palette') || localStorage.getItem('palette')
-if (pal) { localStorage.setItem('palette', pal); document.documentElement.dataset.palette = pal }
-
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
