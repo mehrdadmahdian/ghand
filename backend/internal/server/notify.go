@@ -141,13 +141,18 @@ func (s *Server) handleOwnerEditSuggestion(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var req struct {
-		Text string `json:"text"`
-		Note string `json:"note"`
+		Text    string `json:"text"`
+		Note    string `json:"note"`
+		Example string `json:"example"`
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	text, note := cleanText(req.Text), cleanParagraph(req.Note)
+	text, note, example := cleanText(req.Text), cleanParagraph(req.Note), cleanText(req.Example)
+	if runeLen(example) > 300 {
+		writeErr(w, 400, "جمله‌ی نمونه حداکثر ۳۰۰ نویسه است")
+		return
+	}
 	if n := runeLen(text); n < 1 || n > 60 {
 		writeErr(w, 400, "پیشنهاد باید بین ۱ تا ۶۰ نویسه باشد")
 		return
@@ -156,7 +161,7 @@ func (s *Server) handleOwnerEditSuggestion(w http.ResponseWriter, r *http.Reques
 		writeErr(w, 400, "توضیح حداکثر ۳۰۰ نویسه است")
 		return
 	}
-	_, err := s.st.OwnerEditSuggestion(r.Context(), id, currentUser(r).ID, text, note)
+	_, err := s.st.OwnerEditSuggestion(r.Context(), id, currentUser(r).ID, text, note, example)
 	if err == nil {
 		s.audit(r, "owner.suggestion_edit", "suggestion", id, text)
 	}
@@ -188,6 +193,12 @@ func notifyLine(n store.Notification) string {
 		return fmt.Sprintf("پیشنهاد پیشتاز «%s» عوض شد: حالا «%s» جلوست", n.WordTerm, n.Suggestion)
 	case "votes":
 		return fmt.Sprintf("پیشنهاد تو، «%s» برای «%s»، به %s رأی رسید", n.Suggestion, n.WordTerm, faDigits(atoi(n.Detail)))
+	case "comment":
+		return fmt.Sprintf("حرف تازه در گفت‌وگوی «%s»: %s", n.WordTerm, n.Detail)
+	case "reply":
+		return fmt.Sprintf("کسی در گفت‌وگوی «%s» جوابت را داد: %s", n.WordTerm, n.Detail)
+	case "note":
+		return fmt.Sprintf("شعر یا نمونه‌ی تازه برای «%s»: %s", n.WordTerm, n.Detail)
 	}
 	return n.WordTerm
 }

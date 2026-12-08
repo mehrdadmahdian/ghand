@@ -4,6 +4,7 @@ import { useAuth } from './auth'
 import { Avatar, Logo } from './components/ui'
 import Home from './pages/Home'
 import WordPage from './pages/WordPage'
+import Talk from './pages/Talk'
 import NewWord from './pages/NewWord'
 import Login from './pages/Login'
 import Profile from './pages/Profile'
@@ -164,6 +165,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/w/:id" element={<WordPage />} />
+          <Route path="/w/:id/talk" element={<Talk />} />
           <Route path="/new" element={<NewWord />} />
           <Route path="/login" element={<Login />} />
           <Route path="/u/:username" element={<Profile />} />

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, can, faNum, KINDS, REPORT_REASONS, timeAgo } from '../api'
+import { api, can, faNum, KINDS, NOTE_KINDS, REPORT_REASONS, timeAgo } from '../api'
 import { useAuth } from '../auth'
 import { AuthorChip, Modal, VoteButton } from '../components/ui'
 import { ShareSheet } from '../components/share'
 
 // A small "more" menu so rarely used actions don't crowd the page.
-function More({ label = 'کارهای دیگر', children }) {
+export function More({ label = 'کارهای دیگر', children }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -25,15 +25,18 @@ function More({ label = 'کارهای دیگر', children }) {
   )
 }
 
-const Ico = {
+export const Ico = {
   sugg: 'M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8l-4 4V5a1 1 0 0 1 1-1z',
   vote: 'M12 4 4 14h5v6h6v-6h5z',
   bell: 'M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z',
+  talk: 'M3 5a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H8l-3 3v-3H4a1 1 0 0 1-1-1zm15 3h2a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-1v3l-3-3h-6a1 1 0 0 1-1-1v-2h6a3 3 0 0 0 3-3z',
   share: 'M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z',
 }
-const Icon = ({ d, size = 15 }) => <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden><path fill="currentColor" d={d} /></svg>
+export const Icon = ({ d, size = 15 }) => <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden><path fill="currentColor" d={d} /></svg>
 
-function ReportDialog({ word, suggestion, onClose }) {
+// target: {suggestion} | {comment} | {note} | {} for the word itself.
+export function ReportDialog({ word, target = {}, onClose }) {
+  const { suggestion, comment, note: noteT } = target
   const [reason, setReason] = useState('')
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
@@ -43,7 +46,12 @@ function ReportDialog({ word, suggestion, onClose }) {
     e.preventDefault()
     setErr('')
     try {
-      await api.report(word.id, { reason, note, ...(suggestion ? { suggestionId: suggestion.id } : {}) })
+      await api.report(word.id, {
+        reason, note,
+        ...(suggestion ? { suggestionId: suggestion.id } : {}),
+        ...(comment ? { commentId: comment.id } : {}),
+        ...(noteT ? { noteId: noteT.id } : {}),
+      })
       setSent(true)
     } catch (e) {
       setErr(e.message)
@@ -51,7 +59,7 @@ function ReportDialog({ word, suggestion, onClose }) {
   }
 
   return (
-    <Modal title={suggestion ? `گزارش پیشنهاد «${suggestion.text}»` : `گزارش واژه‌ی «${word.term}»`} onClose={onClose}>
+    <Modal title={suggestion ? `گزارش پیشنهاد «${suggestion.text}»` : comment ? 'گزارش نوشته' : noteT ? 'گزارش شعر یا نقل‌قول' : `گزارش واژه‌ی «${word.term}»`} onClose={onClose}>
       {sent ? (
         <div className="center-text">
           <p>گزارش ثبت شد و بررسی می‌شود. ممنون.</p>
@@ -84,10 +92,12 @@ export default function WordPage() {
   const [error, setError] = useState('')
   const [text, setText] = useState('')
   const [note, setNote] = useState('')
+  const [ex, setEx] = useState('')
   const [formErr, setFormErr] = useState('')
   const [sending, setSending] = useState(false)
   const [sharing, setSharing] = useState(false)
-  const [reporting, setReporting] = useState(null) // {suggestion?} when open
+  const [reporting, setReporting] = useState(null) // report target when open
+  const [noteForm, setNoteForm] = useState(null) // {id?, kind, body, source} while adding or editing
   const [editing, setEditing] = useState(null) // suggestion being edited (author or staff)
   const [editWord, setEditWord] = useState(null) // the word being edited by its author
   const [followBusy, setFollowBusy] = useState(false)
@@ -108,12 +118,13 @@ export default function WordPage() {
   const wordLocked = !modWords && totalVotes > 0
   const positive = suggestions.reduce((n, s) => n + s.up, 0)
   const share = (s) => (positive ? Math.round((s.up / positive) * 100) : 0)
-  // The word's example sentence with this suggestion in place of the loanword.
+  const modTalk = can(user, 'talk.moderate')
+  // The suggestion's own example sentence, written by a person (a swap into the
+  // loanword's sentence is often wrong: «روی او کراش دارم» → «به او دلبسته‌ام»).
   const example = (s) => {
-    const ctx = sentence
-    if (!ctx.includes(word.term)) return null
-    const parts = ctx.split(word.term)
-    return parts.flatMap((p, i) => (i ? [<strong key={i}>{s.text}</strong>, p] : [p]))
+    if (!s.example) return null
+    if (!s.example.includes(s.text)) return s.example
+    return s.example.split(s.text).flatMap((p, i) => (i ? [<strong key={i}>{s.text}</strong>, p] : [p]))
   }
   const coin = word.kind === 'coin'
 
@@ -126,9 +137,10 @@ export default function WordPage() {
     setFormErr('')
     setSending(true)
     try {
-      await api.suggest(word.id, { text, note })
+      await api.suggest(word.id, { text, note, example: ex })
       setText('')
       setNote('')
+      setEx('')
       await load()
     } catch (err) {
       setFormErr(err.message)
@@ -145,7 +157,7 @@ export default function WordPage() {
   async function saveSuggestion(e) {
     e.preventDefault()
     try {
-      const body = { text: editing.text, note: editing.note }
+      const body = { text: editing.text, note: editing.note, example: editing.example }
       await (editing.own ? api.editSuggestion(editing.id, body) : api.admin.editSuggestion(editing.id, body))
       setEditing(null)
       load()
@@ -187,6 +199,26 @@ export default function WordPage() {
     await api.admin.deleteSuggestion(s.id)
     load()
   }
+
+  async function saveNote(e) {
+    e.preventDefault()
+    try {
+      const body = { kind: noteForm.kind, body: noteForm.body, source: noteForm.source }
+      await (noteForm.id ? api.editNote(noteForm.id, body) : api.addNote(word.id, body))
+      setNoteForm(null)
+      load()
+    } catch (err) {
+      setNoteForm({ ...noteForm, err: err.message })
+    }
+  }
+
+  async function removeNote(n) {
+    if (!window.confirm('این نوشته پاک شود؟')) return
+    await api.deleteNote(n.id)
+    load()
+  }
+
+  const notes = word.notes || []
 
   return (
     <div className="wp">
@@ -232,6 +264,7 @@ export default function WordPage() {
             <span title="پیشنهاد"><Icon d={Ico.sugg} />{faNum(suggestions.length)}</span>
             <span title="رأی"><Icon d={Ico.vote} />{faNum(totalVotes)}</span>
             <span title="دنبال‌کننده"><Icon d={Ico.bell} />{faNum(word.followers || 0)}</span>
+            <Link to={`/w/${word.id}/talk`} title="گفت‌وگو" className="wp-meta-link"><Icon d={Ico.talk} />{faNum(word.commentCount || 0)}</Link>
             <span className="wp-meta-by">
               {word.author ? <AuthorChip author={word.author} /> : 'قند پارسی'} · {timeAgo(word.createdAt)}{word.editedAt && ' · ویرایش‌شده'}
             </span>
@@ -244,6 +277,7 @@ export default function WordPage() {
             ) : (
               <Link to="/login" className="btn btn-sm btn-primary"><Icon d={Ico.bell} />دنبال کردن</Link>
             )}
+            <Link to={`/w/${word.id}/talk`} className="btn btn-ghost btn-sm"><Icon d={Ico.talk} />گفت‌وگو</Link>
             <button className="btn btn-ghost btn-sm" onClick={() => setSharing(true)}><Icon d={Ico.share} />کارت</button>
             {user && (
               <More>
@@ -269,8 +303,9 @@ export default function WordPage() {
                 {editing?.id === s.id ? (
                   <form className="wp-edit" onSubmit={saveSuggestion}>
                     <input className="input" value={editing.text} maxLength={60} required disabled={editing.locked} onChange={(e) => setEditing({ ...editing, text: e.target.value })} aria-label="پیشنهاد" />
-                    {editing.locked && <p className="muted small">این پیشنهاد رأی گرفته؛ خودش عوض نمی‌شود ولی توضیحش را می‌توانی بنویسی.</p>}
-                    <input className="input" value={editing.note} maxLength={300} placeholder="توضیح یا جمله‌ی نمونه با این پیشنهاد" onChange={(e) => setEditing({ ...editing, note: e.target.value })} aria-label="توضیح" />
+                    {editing.locked && <p className="muted small">این پیشنهاد رأی گرفته؛ خودش عوض نمی‌شود ولی جمله و توضیحش را می‌توانی عوض کنی.</p>}
+                    <input className="input" value={editing.example} maxLength={300} placeholder="یک جمله با همین پیشنهاد" onChange={(e) => setEditing({ ...editing, example: e.target.value })} aria-label="جمله‌ی نمونه" />
+                    <input className="input" value={editing.note} maxLength={300} placeholder="توضیح (اختیاری)" onChange={(e) => setEditing({ ...editing, note: e.target.value })} aria-label="توضیح" />
                     {editing.err && <p className="form-error">{editing.err}</p>}
                     <div className="wp-edit-actions">
                       <button className="btn btn-sm btn-primary">ذخیره</button>
@@ -283,8 +318,8 @@ export default function WordPage() {
                     <VoteButton suggestion={s} onChange={update} />
                   </div>
                 )}
-                {example(s) ? <p className="wp-example">{example(s)}</p> : s.note && <p className="wp-example">{s.note}</p>}
-                {example(s) && s.note && <p className="wp-note">{s.note}</p>}
+                {example(s) && <p className="wp-example">{example(s)}</p>}
+                {s.note && <p className="wp-note">{s.note}</p>}
                 <div className="wp-foot">
                   <div className="wp-bar"><span style={{ width: `${share(s)}%` }} /></div>
                   {positive > 0 && <span className="wp-pct">٪{faNum(share(s))}</span>}
@@ -295,7 +330,7 @@ export default function WordPage() {
                   {user && editing?.id !== s.id && (
                     <More label="کارهای این پیشنهاد">
                       {(isAuthor(s.author) || modSugg) && (
-                        <button onClick={() => setEditing({ id: s.id, text: s.text, note: s.note || '', own: !modSugg, locked: !modSugg && s.up + s.down > 0 })}>ویرایش</button>
+                        <button onClick={() => setEditing({ id: s.id, text: s.text, note: s.note || '', example: s.example || '', own: !modSugg, locked: !modSugg && s.up + s.down > 0 })}>ویرایش</button>
                       )}
                       {!isAuthor(s.author) && <button onClick={() => setReporting({ suggestion: s })}>گزارش پیشنهاد</button>}
                       {modSugg && <button onClick={() => toggleOfficial(s)}>{s.isOfficial ? 'برداشتن «اولیه»' : 'پیشنهاد اولیه کن'}</button>}
@@ -316,6 +351,7 @@ export default function WordPage() {
                 <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={coin ? 'واژه‌ی تازه' : 'نمونه: بازخورد'} maxLength={60} required />
                 <button className="btn btn-primary" disabled={sending || !text.trim()}>{sending ? '…' : 'ثبت'}</button>
               </div>
+              <input className="input" value={ex} onChange={(e) => setEx(e.target.value)} placeholder={sentence ? 'همان جمله با پیشنهاد تو، به فارسی روان (اختیاری)' : 'یک جمله با پیشنهاد تو (اختیاری)'} maxLength={300} />
               <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح کوتاه (اختیاری)" maxLength={300} />
               {formErr && <p className="form-error">{formErr}</p>}
             </form>
@@ -323,13 +359,66 @@ export default function WordPage() {
             <p className="muted">برای پیشنهاد دادن و رأی دادن <Link to="/login">وارد شو</Link>.</p>
           )}
         </div>
+
+        <div className="wp-notes">
+          <div className="wp-notes-head">
+            <h2 className="wp-h">شعر و نقل‌قول</h2>
+            {user && !noteForm && <button className="btn btn-ghost btn-sm" onClick={() => setNoteForm({ kind: 'poem', body: '', source: '' })}>＋ افزودن</button>}
+          </div>
+          {noteForm && (
+            <form className="wp-edit note-form" onSubmit={saveNote}>
+              <div className="seg seg-sm" role="radiogroup" aria-label="نوع">
+                {Object.entries(NOTE_KINDS).map(([k, label]) => (
+                  <button type="button" key={k} role="radio" aria-checked={noteForm.kind === k} className={noteForm.kind === k ? 'on' : ''} onClick={() => setNoteForm({ ...noteForm, kind: k })}>{label}</button>
+                ))}
+              </div>
+              <textarea className="input" rows={noteForm.kind === 'poem' ? 3 : 2} maxLength={600} required value={noteForm.body}
+                placeholder={noteForm.kind === 'poem' ? 'بیت یا مصراعی که این واژه یا معادلش در آن آمده' : noteForm.kind === 'quote' ? 'جمله‌ای از یک کتاب، روزنامه یا آدم شناخته‌شده' : 'نکته‌ای درباره‌ی کاربرد واژه'}
+                onChange={(e) => setNoteForm({ ...noteForm, body: e.target.value })} />
+              <input className="input" maxLength={120} value={noteForm.source} placeholder="شاعر یا منبع (اختیاری)" onChange={(e) => setNoteForm({ ...noteForm, source: e.target.value })} />
+              {noteForm.err && <p className="form-error">{noteForm.err}</p>}
+              <div className="wp-edit-actions">
+                <button className="btn btn-sm btn-primary">{noteForm.id ? 'ذخیره' : 'ثبت'}</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setNoteForm(null)}>انصراف</button>
+              </div>
+            </form>
+          )}
+          {notes.length === 0 && !noteForm && <p className="muted small">هنوز شعر یا نقل‌قولی برای این واژه نیامده.</p>}
+          <ul className="note-list">
+            {notes.map((n) => (
+              <li key={n.id} className={`note note-${n.kind}`}>
+                <span className="note-kind">{NOTE_KINDS[n.kind]}</span>
+                <blockquote className="note-body">{n.body}</blockquote>
+                <div className="note-foot">
+                  {n.source && <span className="note-source">— {n.source}</span>}
+                  <span className="muted small">
+                    {n.author && <Link to={`/u/${n.author.username}`}>{n.author.displayName}</Link>}{n.editedAt && ' · ویرایش‌شده'}
+                  </span>
+                  {user && (
+                    <More label="کارهای این نوشته">
+                      {(n.mine || modTalk) && <button onClick={() => setNoteForm({ id: n.id, kind: n.kind, body: n.body, source: n.source })}>ویرایش</button>}
+                      {(n.mine || modTalk) && <button className="danger" onClick={() => removeNote(n)}>پاک کن</button>}
+                      {!n.mine && <button onClick={() => setReporting({ note: n })}>گزارش</button>}
+                    </More>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <Link to={`/w/${word.id}/talk`} className="wp-talk-link">
+          <Icon d={Ico.talk} size={18} />
+          <span>{word.commentCount ? `گفت‌وگو درباره‌ی این واژه · ${faNum(word.commentCount)} نوشته` : 'گفت‌وگو درباره‌ی این واژه'}</span>
+          <span aria-hidden>←</span>
+        </Link>
       </section>
 
       {sharing && (
         <ShareSheet word={word} onClose={() => setSharing(false)}
           onStyleSaved={(cardColor, cardPattern) => setWord((w) => ({ ...w, cardColor, cardPattern }))} />
       )}
-      {reporting && <ReportDialog word={word} suggestion={reporting.suggestion} onClose={() => setReporting(null)} />}
+      {reporting && <ReportDialog word={word} target={reporting} onClose={() => setReporting(null)} />}
     </div>
   )
 }

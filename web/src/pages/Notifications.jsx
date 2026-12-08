@@ -12,6 +12,12 @@ function Line({ n }) {
       return <>در «{word}» حالا <strong>{n.suggestion}</strong> جلوست.</>
     case 'votes':
       return <>پیشنهاد تو، <strong>{n.suggestion}</strong> برای «{word}»، به {faNum(Number(n.detail))} رأی رسید.</>
+    case 'comment':
+      return <>{n.actor ? <Link to={`/u/${n.actor.username}`}>{n.actor.displayName}</Link> : 'کسی'} در <Link to={`/w/${n.wordId}/talk`}>گفت‌وگوی «{n.wordTerm}»</Link> نوشت: {n.detail}</>
+    case 'reply':
+      return <>{n.actor ? <Link to={`/u/${n.actor.username}`}>{n.actor.displayName}</Link> : 'کسی'} در <Link to={`/w/${n.wordId}/talk`}>گفت‌وگوی «{n.wordTerm}»</Link> جوابت را داد: {n.detail}</>
+    case 'note':
+      return <>برای «{word}» شعر یا نقل‌قول تازه آمد: {n.detail}</>
     default:
       return word
   }

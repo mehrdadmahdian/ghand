@@ -53,6 +53,12 @@ func (s *Server) handleAdminResolveReport(w http.ResponseWriter, r *http.Request
 			return
 		}
 		err = s.st.ResolveByDeletingSuggestion(r.Context(), id, currentUser(r).ID)
+	case "remove_talk":
+		if !currentUser(r).Can("talk.moderate") {
+			writeErr(w, 403, "برای پاک‌کردن گفت‌وگو و شعر دسترسی نداری")
+			return
+		}
+		_, err = s.st.ResolveByRemoving(r.Context(), id, currentUser(r).ID)
 	default:
 		writeErr(w, 400, "کار نامعتبر")
 		return

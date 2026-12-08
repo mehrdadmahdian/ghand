@@ -317,3 +317,46 @@ a.wrow:hover .wrow-alt { color: var(--accent); }
 }
 .tile-meta span { display: inline-flex; align-items: center; gap: 4px; }
 .meta-ico { opacity: .65; }
+
+/* ---- poems, quotes, usage on the word page ---- */
+.wp-meta-link { display: inline-flex; align-items: center; gap: 5px; color: inherit; border: 0 !important; font-variant-numeric: tabular-nums; }
+.wp-meta-link:hover { color: var(--accent); }
+.wp-notes { margin-top: 36px; }
+.wp-notes-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--rule-strong); margin-bottom: 4px; }
+.wp-notes-head .wp-h { border: 0; }
+.wp-notes-head .btn { margin-bottom: 8px; }
+.note-form { margin: 12px 0; }
+.note-form .seg { margin-bottom: 4px; }
+.note-list { list-style: none; margin: 0; padding: 0; }
+.note { padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.note-kind { font-size: .75rem; font-weight: 700; color: var(--accent); }
+.note-body { margin: 6px 0 8px; padding: 0 14px 0 0; border-inline-start: 3px solid var(--ink); white-space: pre-line; font-size: 1.02rem; line-height: 2; color: var(--ink); }
+.note-poem .note-body { font-weight: 600; }
+.note-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.note-source { font-weight: 700; color: var(--ink-2); font-size: .9rem; }
+.note-foot .more { margin-inline-start: auto; }
+.wp-talk-link { display: flex; align-items: center; gap: 10px; margin-top: 28px; padding: 16px 0; border-top: 2px solid var(--rule-strong); border-bottom: 1px solid var(--rule) !important; color: var(--ink); font-weight: 700; }
+.wp-talk-link span:last-child { margin-inline-start: auto; color: var(--muted); }
+.wp-talk-link:hover { color: var(--accent); }
+
+/* ---- discussion page ---- */
+.talk-back { display: inline-block; margin: 8px 0 12px; color: var(--muted); font-weight: 600; border: 0 !important; }
+.talk-back:hover { color: var(--ink); }
+.talk .page-title { margin-bottom: 2px; }
+.talk-compose { display: grid; gap: 8px; margin: 18px 0 8px; }
+.talk-list { list-style: none; margin: 16px 0 0; padding: 0; border-top: 2px solid var(--rule-strong); }
+.talk-list > li { border-bottom: 1px solid var(--rule); padding: 4px 0; }
+.talk-c { padding: 12px 0; }
+.talk-c-head { display: flex; align-items: center; gap: 10px; }
+.talk-c-head .more { margin-inline-start: auto; }
+.talk-who { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink); border: 0 !important; font-size: .92rem; }
+.talk-body { margin: 6px 0 0; white-space: pre-line; color: var(--ink); line-height: 1.9; }
+.talk-c-deleted { padding: 12px 0; color: var(--muted); font-size: .9rem; font-style: italic; }
+.talk-reply-btn { margin-top: 6px; font-size: .85rem; font-weight: 700; color: var(--muted); }
+.talk-reply-btn:hover { color: var(--accent); }
+.talk-replies { list-style: none; margin: 0 0 8px; padding: 0 18px 0 0; border-inline-start: 2px solid var(--rule); margin-inline-start: 12px; }
+.talk-replies .talk-compose { margin: 6px 0 12px; }
+.admin-quote { margin: 6px 0 !important; padding-inline-start: 10px; border-inline-start: 3px solid var(--rule-strong); white-space: pre-line; color: var(--ink); }
+@media (max-width: 760px) {
+  .talk-replies { padding-inline-start: 12px; margin-inline-start: 4px; }
+}

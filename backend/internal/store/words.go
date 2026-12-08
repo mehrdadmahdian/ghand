@@ -13,15 +13,16 @@ type Author struct {
 }
 
 type Suggestion struct {
-	ID         int64     `json:"id"`
-	WordID     int64     `json:"wordId"`
-	Text       string    `json:"text"`
-	Note       string    `json:"note"`
-	IsOfficial bool      `json:"isOfficial"`
-	Author     *Author   `json:"author"`
-	Score      int       `json:"score"`
-	Up         int       `json:"up"`
-	Down       int       `json:"down"`
+	ID         int64      `json:"id"`
+	WordID     int64      `json:"wordId"`
+	Text       string     `json:"text"`
+	Note       string     `json:"note"`
+	Example    string     `json:"example"` // the suggestion used in a full sentence
+	IsOfficial bool       `json:"isOfficial"`
+	Author     *Author    `json:"author"`
+	Score      int        `json:"score"`
+	Up         int        `json:"up"`
+	Down       int        `json:"down"`
 	MyVote     int        `json:"myVote"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	EditedAt   *time.Time `json:"editedAt"`
@@ -53,8 +54,10 @@ type Word struct {
 	CardPattern     string       `json:"cardPattern"`
 	EditedAt        *time.Time   `json:"editedAt"`
 	// Filled only on the word page.
-	Followers int  `json:"followers"`
-	Following bool `json:"following"`
+	Followers    int    `json:"followers"`
+	Following    bool   `json:"following"`
+	CommentCount int    `json:"commentCount"`
+	Notes        []Note `json:"notes,omitempty"`
 }
 
 func author(username, name, avatar *string) *Author {
@@ -174,7 +177,7 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 
 func (s *Store) suggestions(ctx context.Context, where string, arg, viewerID int64) ([]Suggestion, error) {
 	rows, err := s.DB.Query(ctx, `
-SELECT s.id, s.word_id, w.term, s.text, s.note, s.is_official, s.created_at, s.edited_at,
+SELECT s.id, s.word_id, w.term, s.text, s.note, s.example, s.is_official, s.created_at, s.edited_at,
        u.username, u.display_name, u.avatar_url,
        COALESCE(SUM(v.value), 0)::int,
        COUNT(v.*) FILTER (WHERE v.value = 1)::int,
@@ -186,7 +189,7 @@ LEFT JOIN users u ON u.id = s.created_by
 LEFT JOIN votes v ON v.suggestion_id = s.id
 WHERE `+where+`
 GROUP BY s.id, w.term, u.id
-ORDER BY 12 DESC, s.is_official DESC, s.created_at ASC
+ORDER BY 13 DESC, s.is_official DESC, s.created_at ASC
 LIMIT 200`, arg, viewerID)
 	if err != nil {
 		return nil, err
@@ -196,7 +199,7 @@ LIMIT 200`, arg, viewerID)
 	for rows.Next() {
 		var sg Suggestion
 		var un, dn, av *string
-		if err := rows.Scan(&sg.ID, &sg.WordID, &sg.WordTerm, &sg.Text, &sg.Note, &sg.IsOfficial, &sg.CreatedAt, &sg.EditedAt, &un, &dn, &av, &sg.Score, &sg.Up, &sg.Down, &sg.MyVote); err != nil {
+		if err := rows.Scan(&sg.ID, &sg.WordID, &sg.WordTerm, &sg.Text, &sg.Note, &sg.Example, &sg.IsOfficial, &sg.CreatedAt, &sg.EditedAt, &un, &dn, &av, &sg.Score, &sg.Up, &sg.Down, &sg.MyVote); err != nil {
 			return nil, err
 		}
 		sg.Author = author(un, dn, av)
@@ -239,10 +242,10 @@ func (s *Store) CreateWord(ctx context.Context, userID int64, term, context, kin
 	return id, tx.Commit(ctx)
 }
 
-func (s *Store) CreateSuggestion(ctx context.Context, userID, wordID int64, text, note string) (int64, error) {
+func (s *Store) CreateSuggestion(ctx context.Context, userID, wordID int64, text, note, example string) (int64, error) {
 	var id int64
-	err := s.DB.QueryRow(ctx, `INSERT INTO suggestions (word_id, text, note, created_by)
-		SELECT $1,$2,$3,$4 WHERE EXISTS (SELECT 1 FROM words WHERE id=$1 AND hidden_at IS NULL) RETURNING id`, wordID, text, note, userID).Scan(&id)
+	err := s.DB.QueryRow(ctx, `INSERT INTO suggestions (word_id, text, note, example, created_by)
+		SELECT $1,$2,$3,$5,$4 WHERE EXISTS (SELECT 1 FROM words WHERE id=$1 AND hidden_at IS NULL) RETURNING id`, wordID, text, note, userID, example).Scan(&id)
 	if isUnique(err) {
 		return 0, ErrDuplicate
 	}
@@ -308,7 +311,7 @@ func (s *Store) OwnerEditWord(ctx context.Context, id, userID int64, term, conte
 
 // OwnerEditSuggestion lets the author change their suggestion: the note any
 // time, the text only while it has no votes.
-func (s *Store) OwnerEditSuggestion(ctx context.Context, id, userID int64, text, note string) (wordID int64, err error) {
+func (s *Store) OwnerEditSuggestion(ctx context.Context, id, userID int64, text, note, example string) (wordID int64, err error) {
 	var owner *int64
 	var votes int
 	var curText string
@@ -324,7 +327,7 @@ func (s *Store) OwnerEditSuggestion(ctx context.Context, id, userID int64, text,
 	if votes > 0 && text != curText {
 		return 0, ErrLocked
 	}
-	_, err = s.DB.Exec(ctx, `UPDATE suggestions SET text=$2, note=$3, edited_at=now() WHERE id=$1`, id, text, note)
+	_, err = s.DB.Exec(ctx, `UPDATE suggestions SET text=$2, note=$3, example=$4, edited_at=now() WHERE id=$1`, id, text, note, example)
 	if isUnique(err) {
 		return 0, ErrDuplicate
 	}

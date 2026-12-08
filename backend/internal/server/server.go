@@ -96,6 +96,15 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("PUT /api/me/notify", s.requireUser(s.limit(s.postLimit, s.handleSetPrefs)))
 	mux.Handle("PUT /api/me/theme", s.requireUser(s.limit(s.postLimit, s.handleSetMyTheme)))
 
+	// Discussion (its own page) and poems/quotes/usage notes on a word.
+	mux.HandleFunc("GET /api/words/{id}/comments", s.handleComments)
+	mux.Handle("POST /api/words/{id}/comments", s.requireUser(s.limit(s.postLimit, s.handleCreateComment)))
+	mux.Handle("PATCH /api/comments/{id}", s.requireUser(s.limit(s.postLimit, s.handleEditComment)))
+	mux.Handle("DELETE /api/comments/{id}", s.requireUser(s.limit(s.postLimit, s.handleDeleteComment)))
+	mux.Handle("POST /api/words/{id}/notes", s.requireUser(s.limit(s.postLimit, s.handleCreateNote)))
+	mux.Handle("PATCH /api/notes/{id}", s.requireUser(s.limit(s.postLimit, s.handleEditNote)))
+	mux.Handle("DELETE /api/notes/{id}", s.requireUser(s.limit(s.postLimit, s.handleDeleteNote)))
+
 	// Owner (or staff) picks the share-card look.
 	mux.Handle("PUT /api/words/{id}/card", s.requireUser(s.limit(s.postLimit, s.handleCardStyle)))
 
