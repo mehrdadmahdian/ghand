@@ -86,7 +86,8 @@ export default function Home() {
   return (
     <>
       <section className="hm-head">
-        <h1 className="sr-only">قند پارسی</h1>
+        <h1>به‌جای واژه‌ی بیگانه چه بگوییم؟</h1>
+        <p className="hm-lead">برابرهای فارسی را با هم پیدا می‌کنیم و بهترینش را برمی‌گزینیم.</p>
         {/* Results update as you type; Enter just jumps to them. */}
         <form className="hm-search" role="search" onSubmit={(e) => { e.preventDefault(); e.currentTarget.querySelector('input').blur(); document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth' }) }}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path d="M10.5 4a6.5 6.5 0 015.2 10.4l4 4-1.4 1.4-4-4A6.5 6.5 0 1110.5 4zm0 2a4.5 4.5 0 100 9 4.5 4.5 0 000-9z" fill="currentColor" /></svg>
