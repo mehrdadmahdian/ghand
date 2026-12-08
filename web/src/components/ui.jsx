@@ -96,7 +96,9 @@ export function WordTile({ word, size = 'n', hot, fresh }) {
   const positive = tops.reduce((n, t) => n + Math.max(0, t.score), 0)
   const pct = (t) => (positive ? Math.round((Math.max(0, t.score) / positive) * 100) : 0)
   const lead = tops[0]
-  const rest = size === 'xl' ? tops.slice(1, 3) : size === 'wide' ? tops.slice(1, 2) : []
+  // A word with several senses shows each sense's leader instead of a ranking.
+  const senses = word.senseTops?.length > 1 ? word.senseTops.slice(0, 3) : null
+  const rest = senses ? [] : size === 'xl' ? tops.slice(1, 3) : size === 'wide' ? tops.slice(1, 2) : []
   return (
     <Link to={`/w/${word.id}`} className={`tile tile-${size}`}>
       <div className="tile-top">
@@ -108,8 +110,10 @@ export function WordTile({ word, size = 'n', hot, fresh }) {
           {word.hidden && <span className="tile-badge">پنهان</span>}
         </span>
       </div>
-      <div className="tile-main">
-        {word.noNeed ? (
+      <div className={`tile-main ${senses ? 'tile-senses' : ''}`}>
+        {senses ? senses.map((x) => (
+          <span key={x.id} className="tile-alt"><i aria-hidden>←</i>{x.noNeed ? 'جایگزین نمی‌خواهد' : x.text || '؟'}{x.label && <small>{x.label}</small>}</span>
+        )) : word.noNeed ? (
           <span className="tile-noneed">نیازی به جایگزین نیست</span>
         ) : lead ? (
           <>
@@ -145,7 +149,7 @@ export function WordRow({ word }) {
   return (
     <Link to={`/w/${word.id}`} className="wrow">
       <span className="wrow-term">{word.term}</span>
-      <span className="wrow-alt">{word.noNeed ? <span className="wrow-noneed">نیازی به جایگزین نیست</span> : word.top ? word.top.text : <span className="wrow-none">هنوز پیشنهادی نیست</span>}</span>
+      <span className="wrow-alt">{word.senseTops?.length > 1 ? word.senseTops.map((x) => (x.noNeed ? 'جایگزین نمی‌خواهد' : x.text || '؟')).join(' / ') : word.noNeed ? <span className="wrow-noneed">نیازی به جایگزین نیست</span> : word.top ? word.top.text : <span className="wrow-none">هنوز پیشنهادی نیست</span>}</span>
       <span className="wrow-meta">
         <span>{faNum(word.suggestionCount)} پیشنهاد</span>
         <span>{faNum(word.voteCount)} رأی</span>
