@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, KINDS } from '../api'
+import { api } from '../api'
 import { useAuth } from '../auth'
 import { colorOf, patternOf, StylePicker } from '../components/share'
 
@@ -8,7 +8,10 @@ export default function NewWord() {
   const { user } = useAuth()
   const nav = useNavigate()
   const [term, setTerm] = useState('')
-  const [kind, setKind] = useState('find')
+  // No kind choice here: the proposer may not know whether a Persian
+  // equivalent exists. The word starts as a plain one; staff or the author
+  // can mark it «هیچ معادلی ندارد» later.
+  const kind = 'find'
   const [context, setContext] = useState('')
   const [alts, setAlts] = useState(['', '', ''])
   const [err, setErr] = useState('')
@@ -53,24 +56,12 @@ export default function NewWord() {
           <input className="input input-xl" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="نمونه: کامنت" maxLength={60} required autoFocus />
         </label>
 
-        <div className="field">
-          <span>نوع</span>
-          <div className="kind-pick">
-            {Object.entries(KINDS).map(([k, v]) => (
-              <label key={k} className={`kind-opt ${kind === k ? 'on' : ''}`}>
-                <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
-                <strong>{v.pick}</strong>
-              </label>
-            ))}
-          </div>
-        </div>
-
         <label className="field">
           <span>جمله‌ی نمونه</span>
           <textarea className="input" value={context} onChange={(e) => setContext(e.target.value)} placeholder="جمله‌ای که این واژه در آن به کار رفته" maxLength={500} rows={3} />
         </label>
         <div className="field">
-          <span>{kind === 'coin' ? 'اگر واژه‌ای ساخته‌ای (اختیاری)' : 'پیشنهاد تو (اختیاری)'}</span>
+          <span>پیشنهاد تو (اختیاری)</span>
           <div className="alts">
             {alts.map((a, i) => (
               <input key={i} className="input" value={a} maxLength={60} placeholder={['دیدگاه', 'نظر', 'یادداشت'][i]}
