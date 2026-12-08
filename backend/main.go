@@ -2,16 +2,19 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
+	"github.com/ghandeparsi/api/internal/demo"
 	"github.com/ghandeparsi/api/internal/server"
 	"github.com/ghandeparsi/api/internal/store"
 	"golang.org/x/oauth2"
@@ -55,10 +58,9 @@ func main() {
 	if !cfg.Mailer.Enabled() {
 		slog.Warn("SMTP_HOST not set: emails are logged, not sent")
 	}
-	for _, e := range strings.Split(os.Getenv("ADMIN_EMAILS"), ",") {
-		if e = strings.ToLower(strings.TrimSpace(e)); e != "" {
-			cfg.AdminEmails = append(cfg.AdminEmails, e)
-		}
+	cfg.PublishPerDay = 5
+	if n, err := strconv.Atoi(env("PUBLISH_PER_DAY", "5")); err == nil && n >= 0 && n <= 100 {
+		cfg.PublishPerDay = n
 	}
 	digestEvery, err := time.ParseDuration(env("DIGEST_EVERY", "24h"))
 	if err != nil || digestEvery < time.Minute {
@@ -94,11 +96,38 @@ func main() {
 		fmt.Printf("%s is now admin\n", os.Args[2])
 		return
 	}
-	if err := st.EnsureAdmins(ctx, cfg.AdminEmails); err != nil {
-		slog.Error("admins", "err", err)
+	// Operator command: api queue-import <file.json> (array of {term, kind, context, suggestions})
+	if len(os.Args) == 3 && os.Args[1] == "queue-import" {
+		raw, err := os.ReadFile(os.Args[2])
+		var items []store.QueueInput
+		if err == nil {
+			err = json.Unmarshal(raw, &items)
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "queue-import: %v\n", err)
+			os.Exit(1)
+		}
+		added, skipped, err := server.ImportQueue(ctx, st, items)
+		for _, sk := range skipped {
+			fmt.Println("skipped:", sk)
+		}
+		fmt.Printf("queued %d words\n", added)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "queue-import: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
+	// Local demo data only: api demo-seed [users] / api demo-wipe
+	if len(os.Args) >= 2 && (os.Args[1] == "demo-seed" || os.Args[1] == "demo-wipe") {
+		os.Exit(runDemo(ctx, st, appOrigin, os.Args[1:]))
+	}
+	if os.Getenv("ADMIN_EMAILS") != "" {
+		slog.Warn("ADMIN_EMAILS is no longer used; make admins with: api make-admin <email>")
 	}
 	api := server.New(cfg, st)
 	go api.RunDigest(ctx, digestEvery)
+	go api.RunPublisher(ctx)
 
 	go func() {
 		t := time.NewTicker(time.Hour)
@@ -133,4 +162,34 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	srv.Shutdown(shutdownCtx)
+}
+
+// runDemo guards the demo commands so they never touch a real site.
+func runDemo(ctx context.Context, st *store.Store, appOrigin string, args []string) int {
+	if os.Getenv("DEMO_SEED") != "1" {
+		fmt.Fprintln(os.Stderr, "refusing: demo data is for local testing only; set DEMO_SEED=1 to run")
+		return 2
+	}
+	if strings.HasPrefix(appOrigin, "https://") || os.Getenv("COOKIE_SECURE") == "true" {
+		fmt.Fprintln(os.Stderr, "refusing: this looks like a live site (https / secure cookies)")
+		return 2
+	}
+	var err error
+	if args[0] == "demo-wipe" {
+		err = demo.Wipe(ctx, st.DB)
+	} else {
+		users := 1000
+		if len(args) > 1 {
+			if _, e := fmt.Sscanf(args[1], "%d", &users); e != nil || users < 0 || users > 20000 {
+				fmt.Fprintln(os.Stderr, "usage: demo-seed [users 0..20000]")
+				return 2
+			}
+		}
+		err = demo.Seed(ctx, st.DB, demo.Options{Users: users, WordsFile: os.Getenv("DEMO_WORDS"), Seed: uint64(time.Now().UnixNano())})
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", args[0], err)
+		return 1
+	}
+	return 0
 }

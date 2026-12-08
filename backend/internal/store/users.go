@@ -10,16 +10,16 @@ import (
 )
 
 type User struct {
-	ID            int64     `json:"id"`
-	Email         string    `json:"-"`
-	EmailVerified bool      `json:"-"`
-	PasswordHash  *string   `json:"-"`
-	GoogleSub     *string   `json:"-"`
-	Username      string    `json:"username"`
-	DisplayName   string    `json:"displayName"`
-	Bio           string    `json:"bio"`
-	AvatarURL     string    `json:"avatarUrl"`
-	CreatedAt     time.Time `json:"createdAt"`
+	ID            int64      `json:"id"`
+	Email         string     `json:"-"`
+	EmailVerified bool       `json:"-"`
+	PasswordHash  *string    `json:"-"`
+	GoogleSub     *string    `json:"-"`
+	Username      string     `json:"username"`
+	DisplayName   string     `json:"displayName"`
+	Bio           string     `json:"bio"`
+	AvatarURL     string     `json:"avatarUrl"`
+	CreatedAt     time.Time  `json:"createdAt"`
 	Role          string     `json:"-"`
 	BlockedAt     *time.Time `json:"-"`
 }
@@ -162,16 +162,6 @@ func prefixed(p string) string {
 		parts[i] = p + parts[i]
 	}
 	return strings.Join(parts, ", ")
-}
-
-// EnsureAdmins promotes the given emails (from ADMIN_EMAILS) to admin,
-// but only accounts whose email has been verified.
-func (s *Store) EnsureAdmins(ctx context.Context, emails []string) error {
-	if len(emails) == 0 {
-		return nil
-	}
-	_, err := s.DB.Exec(ctx, `UPDATE users SET role='admin' WHERE lower(email) = ANY($1) AND email_verified AND role <> 'admin'`, emails)
-	return err
 }
 
 // MakeAdmin promotes the account with this email to admin and marks its email

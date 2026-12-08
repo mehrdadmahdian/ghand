@@ -6,6 +6,7 @@ import { Avatar, KindBadge } from '../components/ui'
 
 const TABS = [
   { key: 'overview', label: 'نمای کلی' },
+  { key: 'queue', label: 'صف انتشار' },
   { key: 'reports', label: 'گزارش‌ها' },
   { key: 'users', label: 'کاربرها' },
   { key: 'words', label: 'واژه‌ها' },
@@ -34,6 +35,7 @@ function Overview({ go }) {
     ['رأی', o.votes],
     ['مسدود', o.blocked, 'users'],
     ['پنهان', o.hidden, 'words'],
+    ['در صف انتشار', o.queued, 'queue'],
     ['عضو خبرنامه', o.subscribers],
   ]
   return (
@@ -215,12 +217,121 @@ function Messages() {
   )
 }
 
+function Queue() {
+  const [data, reload, err] = useLoad(api.admin.queue, [])
+  const [perDay, setPerDay] = useState('')
+  const [form, setForm] = useState({ term: '', kind: 'find', context: '', suggestions: '' })
+  const [bulk, setBulk] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (data) setPerDay(String(data.perDay)) }, [data?.perDay])
+
+  async function run(fn, ok) {
+    setMsg('')
+    setBusy(true)
+    try {
+      const r = await fn()
+      setMsg(typeof ok === 'function' ? ok(r) : ok)
+      reload()
+      return true
+    } catch (e) {
+      setMsg(e.message)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+  const report = (r) => `${faNum(r.added)} واژه به صف اضافه شد.` + (r.skipped?.length ? ` رد شده: ${r.skipped.join('، ')}` : '')
+
+  async function addOne(e) {
+    e.preventDefault()
+    const word = { ...form, suggestions: form.suggestions.split(/[،,\n]/).map((x) => x.trim()).filter(Boolean) }
+    if (await run(() => api.admin.queueAdd([word]), report)) setForm({ term: '', kind: form.kind, context: '', suggestions: '' })
+  }
+  async function addBulk(e) {
+    e.preventDefault()
+    let words
+    try { words = JSON.parse(bulk) } catch { setMsg('JSON معتبر نیست.'); return }
+    if (!Array.isArray(words)) { setMsg('باید یک آرایه باشد.'); return }
+    if (await run(() => api.admin.queueAdd(words), report)) setBulk('')
+  }
+  const fmt = (t) => new Date(t).toLocaleString('fa-IR', { weekday: 'long', hour: '2-digit', minute: '2-digit' })
+
+  return (
+    <div className="queue">
+      <section className="queue-settings card">
+        <form className="queue-rate" onSubmit={(e) => { e.preventDefault(); run(() => api.admin.queueSettings(Number(perDay)), 'ذخیره شد.') }}>
+          <label>
+            <span>تعداد انتشار در روز</span>
+            <input className="input" type="number" min="0" max="100" value={perDay} onChange={(e) => setPerDay(e.target.value)} dir="ltr" />
+          </label>
+          <button className="btn btn-primary btn-sm" disabled={busy}>ذخیره</button>
+        </form>
+        {data && (
+          <p className="muted small">
+            {data.perDay === 0 ? 'انتشار خودکار متوقف است.' : `هر ${faNum(Math.round((24 * 60) / data.perDay))} دقیقه یک واژه.`}
+            {' '}{data.nextAt ? `انتشار بعدی: ${fmt(data.nextAt)}.` : data.words.length === 0 ? 'صف خالی است.' : ''}
+            {' '}پیش‌فرض از تنظیمات سرور: {faNum(data.defaultPerDay)}.
+          </p>
+        )}
+      </section>
+
+      {msg && <p className="queue-msg">{msg}</p>}
+      {err && <p className="form-error">{err}</p>}
+
+      <h2 className="section-title">در صف {data && <span className="count">{faNum(data.words.length)}</span>}</h2>
+      {!data ? <div className="card skeleton" /> : data.words.length === 0 ? <div className="empty">صف خالی است.</div> : (
+        <ol className="queue-list">
+          {data.words.map((w, i) => (
+            <li key={w.id} className="queue-item">
+              <span className="queue-n">{faNum(i + 1)}</span>
+              <div className="queue-body">
+                <div className="queue-title">
+                  <strong>{w.term}</strong>
+                  <KindBadge kind={w.kind} />
+                </div>
+                {w.suggestions.length > 0 && <p className="queue-sugg">{w.suggestions.join('، ')}</p>}
+                {w.context && <p className="muted small">{w.context}</p>}
+              </div>
+              <div className="admin-row-actions">
+                <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(() => api.admin.queuePublish(w.id), `«${w.term}» منتشر شد.`)}>انتشار حالا</button>
+                {i > 0 && <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(() => api.admin.queueFront(w.id), `«${w.term}» نفر بعدی صف شد.`)}>بعدی باشد</button>}
+                <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => window.confirm(`«${w.term}» از صف حذف شود؟`) && run(() => api.admin.queueRemove(w.id), 'حذف شد.')}>حذف</button>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <div className="queue-forms">
+        <form className="card form" onSubmit={addOne}>
+          <h3>افزودن یک واژه</h3>
+          <input className="input" placeholder="واژه، مثلاً پادکست" value={form.term} maxLength={60} required onChange={(e) => setForm({ ...form, term: e.target.value })} />
+          <select className="input" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+            <option value="find">معادل‌یابی</option>
+            <option value="coin">واژه‌سازی</option>
+          </select>
+          <input className="input" placeholder="جمله‌ی نمونه (اختیاری)" value={form.context} maxLength={500} onChange={(e) => setForm({ ...form, context: e.target.value })} />
+          <input className="input" placeholder="پیشنهادها، با ویرگول جدا شوند" value={form.suggestions} onChange={(e) => setForm({ ...form, suggestions: e.target.value })} />
+          <button className="btn btn-primary btn-sm" disabled={busy || !form.term.trim()}>به صف اضافه کن</button>
+        </form>
+        <form className="card form" onSubmit={addBulk}>
+          <h3>افزودن فهرست (JSON)</h3>
+          <textarea className="input" rows={6} dir="ltr" value={bulk} onChange={(e) => setBulk(e.target.value)}
+            placeholder={'[{"term": "پادکست", "kind": "find", "context": "", "suggestions": ["پادپخش"]}]'} />
+          <button className="btn btn-primary btn-sm" disabled={busy || !bulk.trim()}>بارگذاری</button>
+        </form>
+      </div>
+    </div>
+  )
+}
+
 export default function Admin() {
   const { user } = useAuth()
   const [tab, setTab] = useState('overview')
   if (user === undefined) return null
   if (!user?.isAdmin) return <div className="empty">این صفحه پیدا نشد.</div>
-  const Panel = { overview: Overview, reports: Reports, users: Users, words: Words, messages: Messages }[tab]
+  const Panel = { overview: Overview, queue: Queue, reports: Reports, users: Users, words: Words, messages: Messages }[tab]
   return (
     <div className="admin">
       <h1 className="page-title">مدیریت</h1>

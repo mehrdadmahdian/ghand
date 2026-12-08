@@ -103,6 +103,7 @@ func (s *Store) ListWords(ctx context.Context, o ListOpts) ([]Word, error) {
 WHERE ($1 = '' OR w.term ILIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id AND s.text ILIKE '%' || $1 || '%'))
   AND ($2 = 0 OR w.created_by = $2)
   AND ($5 OR w.hidden_at IS NULL)
+  AND w.queued_pos IS NULL
   AND ($6 = '' OR w.kind = $6)
 ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 	rows, err := s.DB.Query(ctx, q, o.Query, o.CreatedBy, o.Limit, o.Offset, o.IncludeHidden, o.Kind)
