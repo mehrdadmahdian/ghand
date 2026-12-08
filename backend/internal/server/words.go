@@ -90,14 +90,14 @@ func (s *Server) handleListWords(w http.ResponseWriter, r *http.Request) {
 	if filter != "empty" && filter != "noneed" {
 		filter = ""
 	}
-	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: sort, Query: query, Limit: limit, Offset: offset, Kind: kind, Filter: filter})
+	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: sort, Query: query, Limit: limit, Offset: offset, Kind: kind, Filter: filter, ShowAdult: seesAdult(r)})
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
 	out := map[string]any{"words": words}
 	if offset == 0 {
-		if c, err := s.st.FilterCounts(r.Context()); err == nil {
+		if c, err := s.st.FilterCounts(r.Context(), seesAdult(r)); err == nil {
 			out["counts"] = c
 		}
 	}
@@ -118,6 +118,12 @@ func (s *Server) handleGetWord(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.internal(w, err)
 		return
+	}
+	if gateWord(w, r, word) {
+		return
+	}
+	if !seesAdult(r) {
+		s.hideAdultSuggestions(r, word)
 	}
 	word.Followers, word.Following, _ = s.st.FollowInfo(r.Context(), id, viewerID(r))
 	word.CommentCount, _ = s.st.CommentCount(r.Context(), id)
@@ -279,7 +285,7 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	words, err := s.st.ListWords(r.Context(), store.ListOpts{CreatedBy: u.ID, Limit: 50})
+	words, err := s.st.ListWords(r.Context(), store.ListOpts{CreatedBy: u.ID, Limit: 50, ShowAdult: seesAdult(r)})
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -288,6 +294,15 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.internal(w, err)
 		return
+	}
+	if !seesAdult(r) {
+		kept := suggs[:0]
+		for _, sg := range suggs {
+			if !sg.Adult && !sg.WordAdult {
+				kept = append(kept, sg)
+			}
+		}
+		suggs = kept
 	}
 	given, received, err := s.st.VoteTotals(r.Context(), u.ID)
 	if err != nil {

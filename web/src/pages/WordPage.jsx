@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, can, faNum, KINDS, NOTE_KINDS, REPORT_REASONS, timeAgo } from '../api'
 import { useAuth } from '../auth'
 import { AuthorChip, Modal, UpButton, VoteButton } from '../components/ui'
+import { AdultGate, AdultHiddenLine } from '../components/adult'
 import { ShareSheet } from '../components/share'
 import { TalkThread } from './Talk'
 
@@ -108,6 +109,7 @@ export default function WordPage() {
 
   if (error) return <div className="empty">{error} <Link to="/">بازگشت به صفحه‌ی اصلی</Link></div>
   if (!word) return <div className="card skeleton tall" />
+  if (word.gated) return <AdultGate onDone={load} />
 
   const suggestions = word.suggestions || []
   const sentence = (word.context || '').replace(/^(مثلاً?|نمونه)\s*[:：]\s*/, '')
@@ -294,6 +296,7 @@ export default function WordPage() {
                 )}
                 {!ownWord && <button onClick={() => setReporting({})}>گزارش واژه</button>}
                 {modWords && <button onClick={toggleHidden}>{word.hidden ? 'نمایش دوباره' : 'پنهان کن'}</button>}
+                {modWords && <button onClick={() => api.admin.setWordAdult(word.id, !word.adult).then(load)}>{word.adult ? 'برداشتن ۱۸+' : '۱۸+ کن'}</button>}
               </More>
             )}
           </div>
@@ -358,6 +361,7 @@ export default function WordPage() {
                         <button onClick={() => setEditing({ id: s.id, text: s.text, note: s.note || '', example: s.example || '', own: !modSugg, locked: !modSugg && s.up + s.down > 0 })}>ویرایش</button>
                       )}
                       {!isAuthor(s.author) && <button onClick={() => setReporting({ suggestion: s })}>گزارش پیشنهاد</button>}
+                      {modSugg && <button onClick={() => api.admin.setSuggestionAdult(s.id, !s.adult).then(load)}>{s.adult ? 'برداشتن ۱۸+' : '۱۸+ کن'}</button>}
                       {modSugg && <button onClick={() => toggleOfficial(s)}>{s.isOfficial ? 'برداشتن «اولیه»' : 'پیشنهاد اولیه کن'}</button>}
                       {modSugg && <button className="danger" onClick={() => removeSuggestion(s)}>پاک کن</button>}
                     </More>
@@ -367,6 +371,7 @@ export default function WordPage() {
             </li>
           ))}
         </ol>
+        {word.adultHidden > 0 && <AdultHiddenLine count={word.adultHidden} onDone={load} />}
 
         <div className="wp-add">
           <h3>{coin ? 'واژه‌ی پیشنهادی تو' : 'معادل پیشنهادی تو'}</h3>
