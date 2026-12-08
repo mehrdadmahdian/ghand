@@ -187,6 +187,7 @@ type Overview struct {
 	Subscribers    int `json:"subscribers"`
 	NewUsersWeek   int `json:"newUsersWeek"`
 	NewWordsWeek   int `json:"newWordsWeek"`
+	Queued         int `json:"queued"`
 }
 
 func (s *Store) Overview(ctx context.Context) (Overview, error) {
@@ -200,11 +201,12 @@ func (s *Store) Overview(ctx context.Context) (Overview, error) {
 		(SELECT count(*) FROM reports WHERE status='open'),
 		(SELECT count(*) FROM contact_messages WHERE NOT is_read),
 		(SELECT count(*) FROM users WHERE blocked_at IS NOT NULL),
-		(SELECT count(*) FROM words WHERE hidden_at IS NOT NULL),
+		(SELECT count(*) FROM words WHERE hidden_at IS NOT NULL AND queued_pos IS NULL),
 		(SELECT count(*) FROM subscriptions WHERE confirmed_at IS NOT NULL),
 		(SELECT count(*) FROM users WHERE created_at > now() - interval '7 days'),
-		(SELECT count(*) FROM words WHERE created_at > now() - interval '7 days')`).
-		Scan(&o.OpenReports, &o.UnreadMessages, &o.Blocked, &o.Hidden, &o.Subscribers, &o.NewUsersWeek, &o.NewWordsWeek)
+		(SELECT count(*) FROM words WHERE created_at > now() - interval '7 days' AND queued_pos IS NULL),
+		(SELECT count(*) FROM words WHERE queued_pos IS NOT NULL)`).
+		Scan(&o.OpenReports, &o.UnreadMessages, &o.Blocked, &o.Hidden, &o.Subscribers, &o.NewUsersWeek, &o.NewWordsWeek, &o.Queued)
 	return o, err
 }
 

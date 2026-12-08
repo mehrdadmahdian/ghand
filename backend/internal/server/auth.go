@@ -12,7 +12,6 @@ import (
 	"io"
 	"net/http"
 	"net/mail"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -43,22 +42,6 @@ func randomToken(n int) string {
 func hashToken(t string) []byte {
 	h := sha256.Sum256([]byte(t))
 	return h[:]
-}
-
-// promote makes the user an admin if their email is listed in ADMIN_EMAILS
-// and has been verified (e.g. via Google sign-in). An unverified password
-// sign-up with an admin's address must not become admin.
-func (s *Server) promote(ctx context.Context, u *store.User) *store.User {
-	if !u.EmailVerified || u.IsAdmin() || !slices.Contains(s.cfg.AdminEmails, strings.ToLower(u.Email)) {
-		return u
-	}
-	if err := s.st.EnsureAdmins(ctx, []string{strings.ToLower(u.Email)}); err != nil {
-		return u
-	}
-	if nu, err := s.st.UserByID(ctx, u.ID); err == nil {
-		return nu
-	}
-	return u
 }
 
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, userID int64) error {
@@ -154,7 +137,6 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	u = s.promote(r.Context(), u)
 	if err := s.startSession(w, r, u.ID); err != nil {
 		s.internal(w, err)
 		return
@@ -186,7 +168,6 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, blockedMsg)
 		return
 	}
-	u = s.promote(r.Context(), u)
 	if err := s.startSession(w, r, u.ID); err != nil {
 		s.internal(w, err)
 		return
@@ -271,7 +252,6 @@ func (s *Server) handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 		fail("blocked")
 		return
 	}
-	s.promote(ctx, u)
 	if err := s.startSession(w, r, u.ID); err != nil {
 		s.internal(w, err)
 		return

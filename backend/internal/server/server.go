@@ -22,7 +22,7 @@ type Config struct {
 	TrustProxy    bool // read client IP from X-Forwarded-For (only behind our nginx)
 	Google        *oauth2.Config
 	Mailer        *Mailer
-	AdminEmails   []string // lower-case; these accounts become admins on sign-in
+	PublishPerDay int // default for the publishing queue; the admin panel can override it
 }
 
 type Server struct {
@@ -90,6 +90,12 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/admin/words/{id}/hide", s.requireAdmin(s.handleAdminHideWord))
 	mux.Handle("DELETE /api/admin/suggestions/{id}", s.requireAdmin(s.handleAdminDeleteSuggestion))
 	mux.Handle("GET /api/admin/messages", s.requireAdmin(s.handleAdminMessages))
+	mux.Handle("GET /api/admin/queue", s.requireAdmin(s.handleAdminQueue))
+	mux.Handle("POST /api/admin/queue", s.requireAdmin(s.handleAdminQueueAdd))
+	mux.Handle("PUT /api/admin/queue/settings", s.requireAdmin(s.handleAdminQueueSettings))
+	mux.Handle("POST /api/admin/queue/{id}/publish", s.requireAdmin(s.handleAdminQueueAction(s.st.PublishQueued)))
+	mux.Handle("POST /api/admin/queue/{id}/front", s.requireAdmin(s.handleAdminQueueAction(s.st.MoveQueuedToFront)))
+	mux.Handle("DELETE /api/admin/queue/{id}", s.requireAdmin(s.handleAdminQueueAction(s.st.RemoveQueued)))
 	mux.Handle("POST /api/admin/messages/{id}/read", s.requireAdmin(s.handleAdminReadMessage))
 
 	return s.recoverer(s.securityHeaders(s.csrf(s.loadUser(mux))))
@@ -235,7 +241,11 @@ func writeErr(w http.ResponseWriter, status int, msg string) {
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
+	return readJSONMax(w, r, dst, 32<<10)
+}
+
+func readJSONMax(w http.ResponseWriter, r *http.Request, dst any, limit int64) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {

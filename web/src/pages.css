@@ -112,3 +112,24 @@ a.wrow:hover .wrow-alt { color: var(--accent); }
 
 /* Flat letter avatars */
 .avatar-letter { background: var(--ink) !important; color: var(--paper) !important; box-shadow: none !important; }
+
+/* Admin: publishing queue */
+.queue { display: flex; flex-direction: column; gap: 18px; }
+.queue-settings { padding: 18px 20px; display: flex; flex-direction: column; gap: 8px; }
+.queue-rate { display: flex; align-items: flex-end; gap: 10px; }
+.queue-rate label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .9rem; }
+.queue-rate .input { width: 110px; }
+.queue-msg { margin: 0; padding: 10px 14px; border-inline-start: 3px solid var(--accent); background: var(--accent-soft); }
+.queue-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); }
+.queue-item { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+.queue-n { color: var(--muted); font-weight: 800; }
+.queue-title { display: flex; gap: 10px; align-items: center; font-size: 1.15rem; }
+.queue-sugg { margin: 4px 0 0; color: var(--accent); font-weight: 600; }
+.queue-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.queue-forms .card { padding: 18px 20px; }
+.queue-forms h3 { margin: 0; font-size: 1rem; }
+@media (max-width: 760px) {
+  .queue-forms { grid-template-columns: 1fr; }
+  .queue-item { grid-template-columns: 28px minmax(0, 1fr); }
+  .queue-item .admin-row-actions { grid-column: 2; }
+}

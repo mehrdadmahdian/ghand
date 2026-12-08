@@ -55,6 +55,12 @@ export const api = {
     deleteSuggestion: (id) => request('DELETE', `/admin/suggestions/${id}`),
     messages: () => request('GET', '/admin/messages'),
     readMessage: (id, read) => request('POST', `/admin/messages/${id}/read`, { read }),
+    queue: () => request('GET', '/admin/queue'),
+    queueAdd: (words) => request('POST', '/admin/queue', { words }),
+    queueSettings: (perDay) => request('PUT', '/admin/queue/settings', { perDay }),
+    queuePublish: (id) => request('POST', `/admin/queue/${id}/publish`),
+    queueFront: (id) => request('POST', `/admin/queue/${id}/front`),
+    queueRemove: (id) => request('DELETE', `/admin/queue/${id}`),
   },
 }
 
