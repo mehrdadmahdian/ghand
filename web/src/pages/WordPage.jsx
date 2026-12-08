@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, can, faNum, KINDS, NOTE_KINDS, REPORT_REASONS, timeAgo } from '../api'
 import { useAuth } from '../auth'
-import { AuthorChip, Modal, VoteButton } from '../components/ui'
+import { AuthorChip, Modal, UpButton, VoteButton } from '../components/ui'
 import { ShareSheet } from '../components/share'
 
 // A small "more" menu so rarely used actions don't crowd the page.
@@ -390,6 +390,8 @@ export default function WordPage() {
                 <span className="note-kind">{NOTE_KINDS[n.kind]}</span>
                 <blockquote className="note-body">{n.body}</blockquote>
                 <div className="note-foot">
+                  <UpButton item={n} vote={(on) => api.voteNote(n.id, on)}
+                    onChange={(x) => setWord((w) => ({ ...w, notes: w.notes.map((y) => (y.id === x.id ? x : y)) }))} />
                   {n.source && <span className="note-source">— {n.source}</span>}
                   <span className="muted small">
                     {n.author && <Link to={`/u/${n.author.username}`}>{n.author.displayName}</Link>}{n.editedAt && ' · ویرایش‌شده'}

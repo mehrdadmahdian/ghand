@@ -204,6 +204,30 @@ export function VoteButton({ suggestion, onChange }) {
   )
 }
 
+// One up-vote on a comment or a poem/quote. vote(on) returns {up, myVote}.
+export function UpButton({ item, vote, onChange, label = 'امتیاز' }) {
+  const { user } = useAuth()
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const on = !!item.myVote
+  async function click() {
+    if (!user) return navigate('/login')
+    setBusy(true)
+    try {
+      const r = await vote(!on)
+      onChange({ ...item, ...r })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <button className={`vbtn vbtn-sm ${on ? 'on' : ''}`} disabled={busy} onClick={click} aria-pressed={on} aria-label={on ? 'پس گرفتن امتیاز' : label}>
+      <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden><path d="M12 5l7 8h-4.5v6h-5v-6H5z" fill="currentColor" /></svg>
+      <b>{faNum(item.up || 0)}</b>
+    </button>
+  )
+}
+
 // Two labelled buttons with their own counts, for the word page.
 export function VotePair({ suggestion, onChange }) {
   const cast = useVote(suggestion, onChange)
