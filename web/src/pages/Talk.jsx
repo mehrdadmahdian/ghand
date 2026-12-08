@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, can, faNum, timeAgo } from '../api'
 import { useAuth } from '../auth'
-import { Avatar } from '../components/ui'
+import { Avatar, UpButton } from '../components/ui'
 import { More, ReportDialog } from './WordPage'
 
 // A word's discussion, on its own page so the word page stays short.
@@ -38,7 +38,7 @@ function Composer({ placeholder, onSend, onCancel, initial = '', autoFocus = fal
   )
 }
 
-function Comment({ c, word, user, modTalk, replying, setReplying, reload, onReport, isReply = false }) {
+function Comment({ c, word, user, modTalk, replying, setReplying, reload, onReport, onVoted, isReply = false }) {
   const [editing, setEditing] = useState(false)
   if (c.deleted) return <div className="talk-c talk-c-deleted">این نوشته پاک شده.</div>
   async function remove() {
@@ -67,8 +67,13 @@ function Comment({ c, word, user, modTalk, replying, setReplying, reload, onRepo
       ) : (
         <p className="talk-body">{c.body}</p>
       )}
-      {user && !isReply && !editing && replying !== c.id && (
-        <button className="talk-reply-btn" onClick={() => setReplying(c.id)}>جواب</button>
+      {!editing && (
+        <div className="talk-c-foot">
+          <UpButton item={c} vote={(on) => api.voteComment(c.id, on)} onChange={onVoted} />
+          {user && !isReply && replying !== c.id && (
+            <button className="talk-reply-btn" onClick={() => setReplying(c.id)}>جواب</button>
+          )}
+        </div>
       )}
     </div>
   )
@@ -98,7 +103,8 @@ export default function Talk() {
   const tops = list.filter((c) => !c.parentId)
   const replies = (pid) => list.filter((c) => c.parentId === pid)
   const live = list.filter((c) => !c.deleted).length
-  const props = { word, user, modTalk, replying, setReplying, reload, onReport: (c) => setReporting({ comment: c }) }
+  const onVoted = (c) => setList((l) => l.map((x) => (x.id === c.id ? c : x)))
+  const props = { word, user, modTalk, replying, setReplying, reload, onVoted, onReport: (c) => setReporting({ comment: c }) }
 
   return (
     <div className="narrow-page talk">

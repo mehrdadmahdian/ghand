@@ -360,3 +360,6 @@ a.wrow:hover .wrow-alt { color: var(--accent); }
 @media (max-width: 760px) {
   .talk-replies { padding-inline-start: 12px; margin-inline-start: 4px; }
 }
+.talk-c-foot { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+.talk-c-foot .talk-reply-btn { margin-top: 0; }
+.vbtn-sm { height: 28px; padding: 2px 8px; font-size: .82rem; gap: 5px; }

@@ -104,6 +104,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/words/{id}/notes", s.requireUser(s.limit(s.postLimit, s.handleCreateNote)))
 	mux.Handle("PATCH /api/notes/{id}", s.requireUser(s.limit(s.postLimit, s.handleEditNote)))
 	mux.Handle("DELETE /api/notes/{id}", s.requireUser(s.limit(s.postLimit, s.handleDeleteNote)))
+	mux.Handle("PUT /api/comments/{id}/vote", s.requireUser(s.limit(s.postLimit, s.handleTalkVote(false, true))))
+	mux.Handle("DELETE /api/comments/{id}/vote", s.requireUser(s.limit(s.postLimit, s.handleTalkVote(false, false))))
+	mux.Handle("PUT /api/notes/{id}/vote", s.requireUser(s.limit(s.postLimit, s.handleTalkVote(true, true))))
+	mux.Handle("DELETE /api/notes/{id}/vote", s.requireUser(s.limit(s.postLimit, s.handleTalkVote(true, false))))
 
 	// Owner (or staff) picks the share-card look.
 	mux.Handle("PUT /api/words/{id}/card", s.requireUser(s.limit(s.postLimit, s.handleCardStyle)))

@@ -17,6 +17,8 @@ type Comment struct {
 	EditedAt  *time.Time `json:"editedAt"`
 	Deleted   bool       `json:"deleted"`
 	Mine      bool       `json:"mine"`
+	Up        int        `json:"up"`
+	MyVote    bool       `json:"myVote"`
 }
 
 // Comments returns a word's discussion, oldest first. Removed comments keep
@@ -24,7 +26,9 @@ type Comment struct {
 func (s *Store) Comments(ctx context.Context, wordID, viewerID int64) ([]Comment, error) {
 	rows, err := s.DB.Query(ctx, `SELECT c.id, c.word_id, c.parent_id, u.username, u.display_name, u.avatar_url,
 		CASE WHEN c.deleted_at IS NULL THEN c.body ELSE '' END, c.created_at, c.edited_at,
-		c.deleted_at IS NOT NULL, c.user_id IS NOT NULL AND c.user_id=$2
+		c.deleted_at IS NOT NULL, c.user_id IS NOT NULL AND c.user_id=$2,
+		(SELECT count(*) FROM comment_votes v WHERE v.comment_id=c.id)::int,
+		EXISTS (SELECT 1 FROM comment_votes v WHERE v.comment_id=c.id AND v.user_id=$2)
 		FROM comments c LEFT JOIN users u ON u.id=c.user_id
 		WHERE c.word_id=$1
 		  AND (c.deleted_at IS NULL OR EXISTS (SELECT 1 FROM comments r WHERE r.parent_id=c.id AND r.deleted_at IS NULL))
@@ -37,7 +41,7 @@ func (s *Store) Comments(ctx context.Context, wordID, viewerID int64) ([]Comment
 	for rows.Next() {
 		var c Comment
 		var un, dn, av *string
-		if err := rows.Scan(&c.ID, &c.WordID, &c.ParentID, &un, &dn, &av, &c.Body, &c.CreatedAt, &c.EditedAt, &c.Deleted, &c.Mine); err != nil {
+		if err := rows.Scan(&c.ID, &c.WordID, &c.ParentID, &un, &dn, &av, &c.Body, &c.CreatedAt, &c.EditedAt, &c.Deleted, &c.Mine, &c.Up, &c.MyVote); err != nil {
 			return nil, err
 		}
 		if !c.Deleted {
@@ -146,13 +150,17 @@ type Note struct {
 	CreatedAt time.Time  `json:"createdAt"`
 	EditedAt  *time.Time `json:"editedAt"`
 	Mine      bool       `json:"mine"`
+	Up        int        `json:"up"`
+	MyVote    bool       `json:"myVote"`
 }
 
 func (s *Store) Notes(ctx context.Context, wordID, viewerID int64) ([]Note, error) {
 	rows, err := s.DB.Query(ctx, `SELECT n.id, n.word_id, n.kind, n.body, n.source, u.username, u.display_name, u.avatar_url,
-		n.created_at, n.edited_at, n.user_id IS NOT NULL AND n.user_id=$2
+		n.created_at, n.edited_at, n.user_id IS NOT NULL AND n.user_id=$2,
+		(SELECT count(*) FROM note_votes v WHERE v.note_id=n.id)::int AS up,
+		EXISTS (SELECT 1 FROM note_votes v WHERE v.note_id=n.id AND v.user_id=$2)
 		FROM word_notes n LEFT JOIN users u ON u.id=n.user_id
-		WHERE n.word_id=$1 ORDER BY n.created_at, n.id`, wordID, viewerID)
+		WHERE n.word_id=$1 ORDER BY up DESC, n.created_at, n.id`, wordID, viewerID)
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +169,7 @@ func (s *Store) Notes(ctx context.Context, wordID, viewerID int64) ([]Note, erro
 	for rows.Next() {
 		var n Note
 		var un, dn, av *string
-		if err := rows.Scan(&n.ID, &n.WordID, &n.Kind, &n.Body, &n.Source, &un, &dn, &av, &n.CreatedAt, &n.EditedAt, &n.Mine); err != nil {
+		if err := rows.Scan(&n.ID, &n.WordID, &n.Kind, &n.Body, &n.Source, &un, &dn, &av, &n.CreatedAt, &n.EditedAt, &n.Mine, &n.Up, &n.MyVote); err != nil {
 			return nil, err
 		}
 		n.Author = author(un, dn, av)
@@ -248,4 +256,43 @@ func (s *Store) ResolveByRemoving(ctx context.Context, reportID, adminID int64) 
 		return "", ErrNotFound
 	}
 	return what, tx.Commit(ctx)
+}
+
+// ---- up-votes on comments and notes ----
+
+// VoteComment adds or takes back one person's up-vote; it returns the new count.
+func (s *Store) VoteComment(ctx context.Context, userID, id int64, on bool) (int, error) {
+	return s.talkVote(ctx, userID, id, on,
+		`SELECT EXISTS(SELECT 1 FROM comments c JOIN words w ON w.id=c.word_id WHERE c.id=$1 AND c.deleted_at IS NULL AND w.hidden_at IS NULL)`,
+		`INSERT INTO comment_votes (comment_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
+		`DELETE FROM comment_votes WHERE comment_id=$1 AND user_id=$2`,
+		`SELECT count(*)::int FROM comment_votes WHERE comment_id=$1`)
+}
+
+func (s *Store) VoteNote(ctx context.Context, userID, id int64, on bool) (int, error) {
+	return s.talkVote(ctx, userID, id, on,
+		`SELECT EXISTS(SELECT 1 FROM word_notes n JOIN words w ON w.id=n.word_id WHERE n.id=$1 AND w.hidden_at IS NULL)`,
+		`INSERT INTO note_votes (note_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
+		`DELETE FROM note_votes WHERE note_id=$1 AND user_id=$2`,
+		`SELECT count(*)::int FROM note_votes WHERE note_id=$1`)
+}
+
+func (s *Store) talkVote(ctx context.Context, userID, id int64, on bool, exists, add, del, count string) (int, error) {
+	var ok bool
+	if err := s.DB.QueryRow(ctx, exists, id).Scan(&ok); err != nil {
+		return 0, err
+	}
+	if !ok {
+		return 0, ErrNotFound
+	}
+	q := del
+	if on {
+		q = add
+	}
+	if _, err := s.DB.Exec(ctx, q, id, userID); err != nil {
+		return 0, err
+	}
+	var n int
+	err := s.DB.QueryRow(ctx, count, id).Scan(&n)
+	return n, err
 }

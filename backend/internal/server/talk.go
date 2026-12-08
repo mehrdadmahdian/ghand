@@ -219,3 +219,24 @@ func (s *Server) handleDeleteNote(w http.ResponseWriter, r *http.Request) {
 	}
 	s.talkErr(w, err)
 }
+
+// handleTalkVote: PUT adds the viewer's up-vote, DELETE takes it back.
+func (s *Server) handleTalkVote(note, on bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, ok := pathID(r)
+		if !ok {
+			writeErr(w, 404, "پیدا نشد")
+			return
+		}
+		vote := s.st.VoteComment
+		if note {
+			vote = s.st.VoteNote
+		}
+		n, err := vote(r.Context(), currentUser(r).ID, id, on)
+		if err != nil {
+			s.done(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"up": n, "myVote": on})
+	}
+}
