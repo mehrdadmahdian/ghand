@@ -107,3 +107,8 @@
   #root > .footer { display: none; }
   body, #root { min-height: 0; }
 }
+
+/* One shape language: everything square. Only avatars and small status dots
+   stay round. Keep this block last so it wins over older per-component radii. */
+*, *::before, *::after { border-radius: 0 !important; }
+.avatar, .avatar-btn, .avatar img, .avatar-btn img, .dot, .bell-n { border-radius: 50% !important; }
