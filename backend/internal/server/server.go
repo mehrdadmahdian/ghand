@@ -70,6 +70,7 @@ func (s *Server) Handler() http.Handler {
 	// People
 	mux.HandleFunc("GET /api/users/{username}", s.handleProfile)
 	mux.HandleFunc("GET /api/og/words/{id}", s.handleOG)
+	mux.HandleFunc("GET /api/og/words/{id}/card.png", s.handleOGImage)
 	mux.Handle("PATCH /api/me", s.requireUser(s.limit(s.postLimit, s.handleUpdateMe)))
 	mux.Handle("POST /api/words/{id}/report", s.requireUser(s.limit(s.postLimit, s.handleReport)))
 
@@ -79,6 +80,19 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/subscribe/status", s.handleSubscribeStatus)
 	mux.HandleFunc("POST /api/subscribe/confirm", s.handleSubscribeConfirm)
 	mux.HandleFunc("POST /api/unsubscribe", s.handleUnsubscribe) // also RFC 8058 one-click from mail apps
+
+	// Authors edit their own words and suggestions.
+	mux.Handle("PATCH /api/words/{id}", s.requireUser(s.limit(s.postLimit, s.handleOwnerEditWord)))
+	mux.Handle("PATCH /api/suggestions/{id}", s.requireUser(s.limit(s.postLimit, s.handleOwnerEditSuggestion)))
+
+	// Following words and notifications.
+	mux.Handle("PUT /api/words/{id}/follow", s.requireUser(s.limit(s.postLimit, s.handleFollow(true))))
+	mux.Handle("DELETE /api/words/{id}/follow", s.requireUser(s.limit(s.postLimit, s.handleFollow(false))))
+	mux.Handle("GET /api/notifications", s.requireUser(http.HandlerFunc(s.handleNotifications)))
+	mux.Handle("GET /api/notifications/unread", s.requireUser(http.HandlerFunc(s.handleUnread)))
+	mux.Handle("POST /api/notifications/read", s.requireUser(http.HandlerFunc(s.handleMarkRead)))
+	mux.Handle("GET /api/me/notify", s.requireUser(http.HandlerFunc(s.handleGetPrefs)))
+	mux.Handle("PUT /api/me/notify", s.requireUser(s.limit(s.postLimit, s.handleSetPrefs)))
 
 	// Owner (or staff) picks the share-card look.
 	mux.Handle("PUT /api/words/{id}/card", s.requireUser(s.limit(s.postLimit, s.handleCardStyle)))

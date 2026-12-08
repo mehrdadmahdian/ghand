@@ -20,6 +20,9 @@ var ogTmpl = template.Must(template.New("og").Parse(`<!doctype html>
 <meta property="og:description" content="{{.Desc}}">
 <meta property="og:url" content="{{.URL}}">
 <meta property="og:image" content="{{.Image}}">
+<meta property="og:image:width" content="{{.ImageW}}">
+<meta property="og:image:height" content="{{.ImageH}}">
+<meta property="og:image:alt" content="{{.Title}}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{.Title}}">
 <meta name="twitter:description" content="{{.Desc}}">
@@ -39,15 +42,18 @@ func faDigits(n int) string {
 func (s *Server) handleOG(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	data := map[string]string{
-		"Title": "قند پارسی: معادل فارسی واژه‌های فرنگی",
-		"Desc":  "برای واژه‌های بیگانه‌ی روزمره جایگزین فارسی پیشنهاد بده و به بهترین‌ها رأی بده.",
-		"URL":   s.cfg.AppOrigin + "/",
-		"Image": s.cfg.AppOrigin + "/img/og.jpg",
+		"Title":  "قند پارسی: معادل فارسی واژه‌های فرنگی",
+		"Desc":   "برای واژه‌های بیگانه‌ی روزمره جایگزین فارسی پیشنهاد بده و به بهترین‌ها رأی بده.",
+		"URL":    s.cfg.AppOrigin + "/",
+		"Image":  s.cfg.AppOrigin + "/img/og.jpg",
+		"ImageW": "1200",
+		"ImageH": "630",
 	}
 	if ok {
 		if word, err := s.st.GetWord(r.Context(), id, 0, false); err == nil {
 			data["URL"] = fmt.Sprintf("%s/w/%d", s.cfg.AppOrigin, id)
 			data["Title"] = fmt.Sprintf("به‌جای «%s» چه بگوییم؟", word.Term)
+			data["Image"] = fmt.Sprintf("%s/api/og/words/%d/card.png", s.cfg.AppOrigin, id)
 			if word.Top != nil {
 				data["Desc"] = fmt.Sprintf("پیشنهاد پیشتاز: «%s» · %s پیشنهاد و %s رأی تا امروز.",
 					word.Top.Text, faDigits(word.SuggestionCount), faDigits(word.VoteCount))

@@ -270,10 +270,31 @@ export const PATTERNS = [
 export const colorOf = (key) => COLORS.find((c) => c.key === key) || COLORS[0]
 export const patternOf = (key) => PATTERNS.find((p) => p.key === key) || PATTERNS[0]
 
-// drawBackground paints a colour and a pattern.
-export function drawBackground(ctx, w, h, color, pattern) {
+// customColor builds a theme from any colour the person picks.
+export function customColor(hex) {
+  const n = parseInt(hex.slice(1), 16)
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
+  const dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 150
+  return { key: 'custom', label: 'رنگ دلخواه', bg: hex, dark, line: dark ? paper : ink, acc: dark ? lightRed : red }
+}
+
+// A person's own photo as the ground: covered, then darkened so text reads.
+export const PHOTO_THEME = { key: 'photo', label: 'عکس خودت', bg: INK, dark: true, line: paper, acc: lightRed }
+
+// drawBackground paints a colour (or photo) and a pattern.
+export function drawBackground(ctx, w, h, color, pattern, photo) {
   ctx.fillStyle = color.bg
   ctx.fillRect(0, 0, w, h)
+  if (photo) {
+    const s = Math.max(w / photo.width, h / photo.height)
+    const pw = photo.width * s, ph = photo.height * s
+    ctx.drawImage(photo, (w - pw) / 2, (h - ph) / 2, pw, ph)
+    const g = ctx.createLinearGradient(0, 0, 0, h)
+    g.addColorStop(0, 'rgba(18,16,13,0.45)')
+    g.addColorStop(1, 'rgba(18,16,13,0.78)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, w, h)
+  }
   ctx.save()
   pattern.draw(ctx, w, h, color)
   ctx.restore()
@@ -321,7 +342,7 @@ function drawMark(ctx, x, y, s, bgColor, fgColor) {
   ctx.textAlign = 'right'
 }
 
-export async function renderCard(canvas, { word, format, color, pattern, origin }) {
+export async function renderCard(canvas, { word, format, color, pattern, photo, origin }) {
   const bg = color
   const { w, h } = format
   canvas.width = w
@@ -335,7 +356,7 @@ export async function renderCard(canvas, { word, format, color, pattern, origin 
   const light = !dark
   const fg = dark ? '#fff' : INK
   const soft = (a) => (dark ? `rgba(255,255,255,${a})` : `rgba(20,20,20,${a})`)
-  drawBackground(ctx, w, h, color, pattern)
+  drawBackground(ctx, w, h, color, pattern, photo)
 
   const wide = format.key === 'wide'
   const pad = wide ? 80 : 88
@@ -363,7 +384,7 @@ export async function renderCard(canvas, { word, format, color, pattern, origin 
   const footerY = h - pad
   ctx.font = `500 ${wide ? 28 : 32}px ${FONT}`
   ctx.fillStyle = soft(0.72)
-  ctx.fillText('قند پارسی · رأی بده', right, footerY)
+  ctx.fillText('پیشنهاد بده، رأی بده', right, footerY)
   ctx.textAlign = 'left'
   ctx.direction = 'ltr'
   ctx.fillText(`${origin.replace(/^https?:\/\//, '')}/w/${word.id}`, pad, footerY)
@@ -432,57 +453,84 @@ export async function renderCard(canvas, { word, format, color, pattern, origin 
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
 }
 
+// StylePicker: colour swatches and pattern thumbnails. Used when a word is
+// created and in the share sheet.
+export function StylePicker({ color, pattern, onColor, onPattern, extra }) {
+  const thumbs = useMemo(() => Object.fromEntries(PATTERNS.map((p) => [p.key, bgThumb(color, p)])), [color])
+  return (
+    <>
+      <div className="control">
+        <span className="control-label">رنگ</span>
+        <div className="color-picks">
+          {COLORS.map((c) => (
+            <button type="button" key={c.key} className={`color-pick ${c.key === color.key ? 'on' : ''}`} style={{ background: c.bg }}
+              onClick={() => onColor(c)} title={c.label} aria-label={c.label} aria-pressed={c.key === color.key} />
+          ))}
+          {extra}
+        </div>
+      </div>
+      <div className="control">
+        <span className="control-label">نقش</span>
+        <div className="bg-picks">
+          {PATTERNS.map((p) => (
+            <button type="button" key={p.key} className={`bg-pick ${p.key === pattern.key ? 'on' : ''}`} onClick={() => onPattern(p)} title={p.label} aria-label={p.label} aria-pressed={p.key === pattern.key}>
+              <img src={thumbs[p.key]} alt="" />
+            </button>
+          ))}
+        </div>
+        <span className="muted small">{color.label} · {pattern.label}</span>
+      </div>
+    </>
+  )
+}
+
+const SHARE_WHAT = [
+  { key: 'both', label: 'تصویر و پیوند' },
+  { key: 'image', label: 'فقط تصویر' },
+  { key: 'link', label: 'فقط پیوند' },
+]
+
 export function ShareSheet({ word, onClose, onStyleSaved }) {
   const { user } = useAuth()
   const canvasRef = useRef(null)
+  const fileRef = useRef(null)
   const [format, setFormat] = useState(FORMATS[0])
-  // The look the owner saved; everyone shares the card in it.
+  // The look the word's author saved is only the starting point: anyone can
+  // change colour, pattern or use their own photo for their own copy.
   const [saved, setSaved] = useState({ color: word.cardColor || 'paper', pattern: word.cardPattern || 'none' })
   const [color, setColor] = useState(colorOf(saved.color))
   const [pattern, setPattern] = useState(patternOf(saved.pattern))
+  const [photo, setPhoto] = useState(null)
+  const [what, setWhat] = useState('both')
   const isOwner = !!user && !!word.author && word.author.username === user.username
-  const canStyle = isOwner || can(user, 'words.moderate')
+  const canSave = isOwner || can(user, 'words.moderate')
+  const isPreset = COLORS.some((c) => c.key === color.key) && !photo
   const dirty = color.key !== saved.color || pattern.key !== saved.pattern
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
-  const thumbs = useMemo(() => Object.fromEntries(PATTERNS.map((p) => [p.key, bgThumb(color, p)])), [color])
   const [blob, setBlob] = useState(null)
   const [url, setUrl] = useState('')
   const [copied, setCopied] = useState(false)
   const origin = window.location.origin
   const link = `${origin}/w/${word.id}`
   const top = word.suggestions?.[0]?.text || word.top?.text
-  const text = top ? `به‌جای «${word.term}» بگوییم «${top}»؟ پیشنهاد و رأی در قند پارسی:` : `به‌جای «${word.term}» چه بگوییم؟ پیشنهاد و رأی در قند پارسی:`
+  const text = top ? `به‌جای «${word.term}» بگوییم «${top}»؟` : `به‌جای «${word.term}» چه بگوییم؟`
   const fileName = `ghande-parsi-${word.id}-${format.key}.png`
   const canShareFiles = useMemo(() => {
     try { return !!navigator.canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] }) } catch { return false }
   }, [])
+  const canShare = typeof navigator.share === 'function'
 
   useEffect(() => {
     let alive = true
     setBlob(null)
-    renderCard(canvasRef.current, { word, format, color, pattern, origin }).then((b) => {
+    renderCard(canvasRef.current, { word, format, color: photo ? PHOTO_THEME : color, pattern, photo, origin }).then((b) => {
       if (!alive || !b) return
       setBlob(b)
       setUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(b) })
     })
     return () => { alive = false }
-  }, [word, format, color, pattern])
-
-  async function saveStyle() {
-    setSaving(true)
-    setSaveMsg('')
-    try {
-      await api.cardStyle(word.id, color.key, pattern.key)
-      setSaved({ color: color.key, pattern: pattern.key })
-      onStyleSaved?.(color.key, pattern.key)
-      setSaveMsg('طرح کارت ذخیره شد. از این به بعد همه کارت را با همین طرح می‌بینند.')
-    } catch (e) {
-      setSaveMsg(e.message)
-    } finally {
-      setSaving(false)
-    }
-  }
+  }, [word, format, color, pattern, photo])
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
@@ -491,14 +539,40 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
   }, [onClose])
 
-  async function shareImage() {
-    const file = new File([blob], fileName, { type: 'image/png' })
-    try { await navigator.share({ files: [file], text: `${text} ${link}` }) } catch { /* cancelled */ }
+  function pickPhoto(e) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f || !f.type.startsWith('image/')) return
+    const img = new Image()
+    img.onload = () => { setPhoto(img); setPattern(patternOf('none')) }
+    img.src = URL.createObjectURL(f) // stays on this device; nothing is uploaded
+  }
+
+  async function saveStyle() {
+    setSaving(true)
+    setSaveMsg('')
+    try {
+      await api.cardStyle(word.id, color.key, pattern.key)
+      setSaved({ color: color.key, pattern: pattern.key })
+      onStyleSaved?.(color.key, pattern.key)
+      setSaveMsg('طرح پیش‌فرض این واژه ذخیره شد.')
+    } catch (e) {
+      setSaveMsg(e.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function share() {
+    const data = {}
+    if (what !== 'link' && canShareFiles && blob) data.files = [new File([blob], fileName, { type: 'image/png' })]
+    if (what !== 'image') { data.text = text; data.url = link }
+    try { await navigator.share(data) } catch { /* cancelled */ }
   }
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(link)
+      await navigator.clipboard.writeText(what === 'link' ? link : `${text} ${link}`)
       setCopied(true)
       setTimeout(() => setCopied(false), 1800)
     } catch { /* ignore */ }
@@ -510,6 +584,11 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
     { label: 'تلگرام', href: `https://t.me/share/url?url=${enc(link)}&text=${enc(text)}` },
     { label: 'واتس‌اپ', href: `https://wa.me/?text=${enc(`${text} ${link}`)}` },
   ]
+  const customPick = (
+    <label className={`color-pick color-custom ${color.key === 'custom' && !photo ? 'on' : ''}`} title="رنگ دلخواه" style={color.key === 'custom' ? { background: color.bg } : undefined}>
+      <input type="color" value={color.key === 'custom' ? color.bg : '#7a5c3e'} onChange={(e) => { setPhoto(null); setColor(customColor(e.target.value)) }} aria-label="رنگ دلخواه" />
+    </label>
+  )
 
   return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
@@ -535,57 +614,63 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
                 ))}
               </div>
             </div>
-            {canStyle ? (
-              <>
-                <div className="control">
-                  <span className="control-label">رنگ</span>
-                  <div className="color-picks">
-                    {COLORS.map((c) => (
-                      <button key={c.key} className={`color-pick ${c.key === color.key ? 'on' : ''}`} style={{ background: c.bg }}
-                        onClick={() => setColor(c)} title={c.label} aria-label={c.label} aria-pressed={c.key === color.key} />
-                    ))}
-                  </div>
-                </div>
-                <div className="control">
-                  <span className="control-label">نقش</span>
-                  <div className="bg-picks">
-                    {PATTERNS.map((p) => (
-                      <button key={p.key} className={`bg-pick ${p.key === pattern.key ? 'on' : ''}`} onClick={() => setPattern(p)} title={p.label} aria-label={p.label} aria-pressed={p.key === pattern.key}>
-                        <img src={thumbs[p.key]} alt="" />
-                      </button>
-                    ))}
-                  </div>
-                  <span className="muted small">{color.label} · {pattern.label}</span>
-                </div>
-                <div className="style-save">
-                  <button className="btn btn-sm btn-primary" disabled={!dirty || saving} onClick={saveStyle}>
-                    {dirty ? 'ذخیره به‌عنوان طرح این واژه' : 'طرح فعلی این واژه'}
-                  </button>
-                  <span className="muted small">{isOwner ? 'این واژه را تو گذاشته‌ای؛ طرح کارتش با توست.' : 'به‌عنوان مدیر طرح کارت را عوض می‌کنی.'}</span>
-                </div>
-                {saveMsg && <p className="small">{saveMsg}</p>}
-              </>
+
+            <StylePicker color={color} pattern={pattern} extra={customPick}
+              onColor={(c) => { setPhoto(null); setColor(c) }} onPattern={setPattern} />
+
+            <div className="control photo-row">
+              <input ref={fileRef} type="file" accept="image/*" hidden onChange={pickPhoto} />
+              <button className="btn btn-sm btn-ghost" onClick={() => fileRef.current.click()}>{photo ? 'عکس دیگر' : 'عکس خودت به‌جای رنگ'}</button>
+              {photo && <button className="btn-link" onClick={() => setPhoto(null)}>برداشتن عکس</button>}
+              <span className="muted small">عکس فقط روی دستگاه خودت می‌ماند.</span>
+            </div>
+
+            {canSave ? (
+              <div className="style-save">
+                <button className="btn btn-sm btn-ghost" disabled={!dirty || !isPreset || saving} onClick={saveStyle}>
+                  ذخیره به‌عنوان طرح پیش‌فرض این واژه
+                </button>
+                {!isPreset && <span className="muted small">رنگ دلخواه و عکس فقط برای همین تصویر است.</span>}
+                {saveMsg && <span className="small">{saveMsg}</span>}
+              </div>
             ) : (
               <p className="muted small">
-                طرح این کارت ({color.label} · {pattern.label}) را {word.author ? word.author.displayName : 'قند پارسی'} انتخاب کرده.
+                طرح پیش‌فرض را {word.author ? word.author.displayName : 'قند پارسی'} انتخاب کرده؛ برای تصویر خودت هر طور خواستی عوضش کن.
               </p>
             )}
 
+            <div className="control">
+              <span className="control-label">چه چیزی بفرستی</span>
+              <div className="seg">
+                {SHARE_WHAT.map((o) => (
+                  <button key={o.key} className={o.key === what ? 'on' : ''} onClick={() => setWhat(o.key)}>{o.label}</button>
+                ))}
+              </div>
+            </div>
+
             <div className="share-actions">
-              {canShareFiles && (
-                <button className="btn btn-primary" disabled={!blob} onClick={shareImage}>فرستادن تصویر…</button>
+              {canShare && (what === 'link' || canShareFiles) && (
+                <button className="btn btn-primary" disabled={what !== 'link' && !blob} onClick={share}>فرستادن…</button>
               )}
-              <a className={`btn ${canShareFiles ? 'btn-ghost' : 'btn-primary'}`} href={url || undefined} download={fileName} aria-disabled={!url}>
-                ذخیره‌ی تصویر
-              </a>
-              <button className="btn btn-ghost" onClick={copyLink}>{copied ? 'پیوند برداشته شد ✓' : 'رونوشت پیوند'}</button>
+              {what !== 'link' && (
+                <a className={`btn ${canShare ? 'btn-ghost' : 'btn-primary'}`} href={url || undefined} download={fileName} aria-disabled={!url}>
+                  دانلود تصویر
+                </a>
+              )}
+              {what !== 'image' && (
+                <button className="btn btn-ghost" onClick={copyLink}>{copied ? 'برداشته شد ✓' : what === 'link' ? 'رونوشت پیوند' : 'رونوشت متن و پیوند'}</button>
+              )}
             </div>
-            <div className="intents">
-              {intents.map((i) => (
-                <a key={i.label} href={i.href} target="_blank" rel="noopener noreferrer">{i.label}</a>
-              ))}
-            </div>
-            <p className="muted small">برای اینستاگرام: تصویر رو ذخیره کن و توی پست یا استوری بذار.</p>
+            {what !== 'image' && (
+              <>
+                <div className="intents">
+                  {intents.map((i) => (
+                    <a key={i.label} href={i.href} target="_blank" rel="noopener noreferrer">{i.label}</a>
+                  ))}
+                </div>
+                <p className="muted small">پیوند در تلگرام، ایکس و واتس‌اپ با تصویر کارت این واژه نشان داده می‌شود.</p>
+              </>
+            )}
           </div>
         </div>
       </div>

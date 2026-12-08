@@ -21,6 +21,8 @@ var migrationsFS embed.FS
 var (
 	ErrNotFound  = errors.New("not found")
 	ErrDuplicate = errors.New("duplicate")
+	ErrForbidden = errors.New("forbidden")
+	ErrLocked    = errors.New("locked: already has votes")
 )
 
 type Store struct {

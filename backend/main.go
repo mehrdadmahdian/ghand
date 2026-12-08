@@ -128,6 +128,7 @@ func main() {
 	api := server.New(cfg, st)
 	go api.RunDigest(ctx, digestEvery)
 	go api.RunPublisher(ctx)
+	go api.RunNotifyMail(ctx)
 
 	go func() {
 		t := time.NewTicker(time.Hour)

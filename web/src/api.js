@@ -38,6 +38,14 @@ export const api = {
   vote: (id, value) => request('PUT', `/suggestions/${id}/vote`, { value }),
   profile: (username) => request('GET', `/users/${encodeURIComponent(username)}`),
   updateMe: (b) => request('PATCH', '/me', b),
+  editWord: (id, b) => request('PATCH', `/words/${id}`, b),
+  editSuggestion: (id, b) => request('PATCH', `/suggestions/${id}`, b),
+  follow: (id, on) => request(on ? 'PUT' : 'DELETE', `/words/${id}/follow`),
+  notifications: () => request('GET', '/notifications'),
+  unread: () => request('GET', '/notifications/unread'),
+  markRead: (ids = []) => request('POST', '/notifications/read', { ids }),
+  notifyPrefs: () => request('GET', '/me/notify'),
+  setNotifyPrefs: (prefs) => request('PUT', '/me/notify', { prefs }),
   cardStyle: (id, color, pattern) => request('PUT', `/words/${id}/card`, { color, pattern }),
   report: (id, b) => request('POST', `/words/${id}/report`, b),
   contact: (b) => request('POST', '/contact', b),
@@ -92,9 +100,15 @@ export const PERMISSIONS = {
   'messages.read': 'خواندن پیام‌های تماس',
 }
 
+export const NOTIFY_KINDS = {
+  suggestion: { label: 'پیشنهاد تازه', hint: 'کسی برای واژه‌ای که دنبال می‌کنی پیشنهاد داد.' },
+  lead: { label: 'عوض‌شدن پیشتاز', hint: 'پیشنهاد اول واژه‌ای که دنبال می‌کنی عوض شد.' },
+  votes: { label: 'رأی به پیشنهاد تو', hint: 'پیشنهادت به ۱، ۵، ۱۰، ۲۵، ۵۰ و ۱۰۰ رأی رسید.' },
+}
+
 export const KINDS = {
-  find: { label: 'معادل‌یابی', hint: 'معادل فارسی دارد؛ باید بهترینش را پیدا کرد.' },
-  coin: { label: 'واژه‌سازی', hint: 'معادل جاافتاده‌ای ندارد؛ باید ساخته شود.' },
+  find: { label: 'معادل‌یابی', hint: 'معادل فارسی دارد؛ باید بهترینش را پیدا کرد.', pick: 'معادل فارسی دارد' },
+  coin: { label: 'واژه‌سازی', hint: 'هیچ معادل فارسی‌ای ندارد؛ باید ساخته شود.', pick: 'هیچ معادلی ندارد' },
 }
 
 export const REPORT_REASONS = {

@@ -182,7 +182,7 @@ func (s *Store) DeleteUser(ctx context.Context, userID int64) error {
 // ---- more staff actions on words ----
 
 func (s *Store) UpdateWord(ctx context.Context, id int64, term, context, kind string) error {
-	tag, err := s.DB.Exec(ctx, `UPDATE words SET term=$2, context=$3, kind=$4 WHERE id=$1`, id, term, context, kind)
+	tag, err := s.DB.Exec(ctx, `UPDATE words SET term=$2, context=$3, kind=$4, edited_at=now() WHERE id=$1`, id, term, context, kind)
 	if isUnique(err) {
 		return ErrDuplicate
 	}
@@ -197,7 +197,7 @@ func (s *Store) DeleteWord(ctx context.Context, id int64) error {
 }
 
 func (s *Store) UpdateSuggestion(ctx context.Context, id int64, text, note string) error {
-	tag, err := s.DB.Exec(ctx, `UPDATE suggestions SET text=$2, note=$3 WHERE id=$1`, id, text, note)
+	tag, err := s.DB.Exec(ctx, `UPDATE suggestions SET text=$2, note=$3, edited_at=now() WHERE id=$1`, id, text, note)
 	if isUnique(err) {
 		return ErrDuplicate
 	}

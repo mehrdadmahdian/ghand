@@ -11,6 +11,30 @@ import { About, Rules } from './pages/Static'
 import Contact from './pages/Contact'
 import Admin from './pages/Admin'
 import { SubscribeConfirm, Unsubscribe } from './pages/Subscription'
+import Notifications from './pages/Notifications'
+import Settings from './pages/Settings'
+import { api } from './api'
+
+// Bell with the number of unread notifications; checks once a minute.
+function Bell() {
+  const [n, setN] = useState(0)
+  const { pathname } = useLocation()
+  useEffect(() => {
+    let alive = true
+    const check = () => api.unread().then((d) => alive && setN(d.unread)).catch(() => {})
+    check()
+    const t = setInterval(check, 60000)
+    const onRead = () => setN(0)
+    window.addEventListener('notify-read', onRead)
+    return () => { alive = false; clearInterval(t); window.removeEventListener('notify-read', onRead) }
+  }, [pathname])
+  return (
+    <Link to="/notifications" className="bell" aria-label={n ? `${n} اعلان تازه` : 'اعلان‌ها'}>
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path fill="currentColor" d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z" /></svg>
+      {n > 0 && <span className="bell-n">{n > 99 ? '۹۹+' : new Intl.NumberFormat('fa-IR').format(n)}</span>}
+    </Link>
+  )
+}
 
 function Header() {
   const { user, logout } = useAuth()
@@ -41,6 +65,7 @@ function Header() {
         </nav>
 
         <div className="topbar-actions">
+          {user && <Bell />}
           {user === undefined ? null : user ? (
             <div className="menu" ref={ref}>
               <button className="avatar-btn" onClick={() => setOpen((o) => !o)} aria-label="منوی حساب" aria-expanded={open}>
@@ -53,6 +78,8 @@ function Header() {
                     <span dir="ltr">@{user.username}</span>
                   </div>
                   <button onClick={() => go(`/u/${user.username}`)}>صفحه‌ی من</button>
+                  <button onClick={() => go('/notifications')}>اعلان‌ها</button>
+                  <button onClick={() => go('/settings')}>تنظیمات</button>
                   {user.isAdmin && <button onClick={() => go('/admin')}>مدیریت</button>}
                   <button onClick={() => go('/contact')}>تماس با ما</button>
                   <button onClick={() => { setOpen(false); logout() }}>خروج</button>
@@ -137,6 +164,8 @@ export default function App() {
           <Route path="/new" element={<NewWord />} />
           <Route path="/login" element={<Login />} />
           <Route path="/u/:username" element={<Profile />} />
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/settings" element={<Settings />} />
           <Route path="/about" element={<About />} />
           <Route path="/rules" element={<Rules />} />
           <Route path="/contact" element={<Contact />} />

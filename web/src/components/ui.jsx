@@ -84,6 +84,13 @@ export function WordCard({ word }) {
 }
 
 // A tile in the home grid. size: 'xl' | 'wide' | 'n'.
+const META = {
+  sugg: 'M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H8l-4 4V5a1 1 0 0 1 1-1z',
+  vote: 'M12 4 4 14h5v6h6v-6h5z',
+  hot: 'M13 2s1 3-1 6-4 4-4 8a5 5 0 0 0 10 0c0-3-2-5-2-5s0 3-2 3c0-5 3-7-1-12z',
+}
+export const MetaIcon = ({ d }) => <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden className="meta-ico"><path fill="currentColor" d={d} /></svg>
+
 export function WordTile({ word, size = 'n', hot, fresh }) {
   const tops = word.tops?.length ? word.tops : word.top ? [word.top] : []
   const positive = tops.reduce((n, t) => n + Math.max(0, t.score), 0)
@@ -123,9 +130,9 @@ export function WordTile({ word, size = 'n', hot, fresh }) {
         </ul>
       )}
       <div className="tile-meta">
-        <span>{faNum(word.suggestionCount)} پیشنهاد</span>
-        <span>{faNum(word.voteCount)} رأی</span>
-        {word.recentVotes > 0 && size !== 'n' && <span>{faNum(word.recentVotes)} رأی این هفته</span>}
+        <span title="پیشنهاد"><MetaIcon d={META.sugg} />{faNum(word.suggestionCount)}</span>
+        <span title="رأی"><MetaIcon d={META.vote} />{faNum(word.voteCount)}</span>
+        {word.recentVotes > 0 && size !== 'n' && <span title="رأی این هفته"><MetaIcon d={META.hot} />{faNum(word.recentVotes)}</span>}
       </div>
     </Link>
   )

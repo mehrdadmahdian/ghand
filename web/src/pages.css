@@ -228,5 +228,92 @@ a.wrow:hover .wrow-alt { color: var(--accent); }
 .color-pick { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--rule); padding: 0; cursor: pointer; outline-offset: 3px; }
 .color-pick.on { outline: 2px solid var(--ink); }
 .style-save { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.hm-search { max-width: 720px; }
+.hm-search { width: 100%; max-width: none; box-sizing: border-box; }
 .hm-search input[type=search]::-webkit-search-cancel-button { cursor: pointer; }
+.color-custom { position: relative; overflow: hidden; background: conic-gradient(from 0deg, #b8432a, #cdb894, #4a5436, #203048, #1c1a16, #b8432a); }
+.color-custom input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.photo-row { display: flex; flex-direction: row; align-items: center; gap: 10px; flex-wrap: wrap; }
+.new-style { display: flex; flex-direction: column; gap: 14px; }
+.new-style .control { display: flex; flex-direction: column; gap: 8px; }
+.wp-edit-word { margin: 6px 0 18px; }
+.wp-edit-word .field { display: flex; flex-direction: column; gap: 4px; }
+.wp-edit-word .field > span { font-size: .85rem; color: var(--muted); }
+.wp-followers { margin: 14px 0 0; }
+
+/* notifications & settings */
+.bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; color: var(--ink); border: 0; }
+.bell-n { position: absolute; top: 2px; inset-inline-end: 0; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: #fff; font-size: .7rem; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.narrow-page { max-width: 760px; margin: 0 auto; }
+.page-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.notify-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.notify-list li { padding: 14px 12px; border-bottom: 1px solid var(--rule); display: grid; gap: 2px; }
+.notify-list li.unread { background: var(--accent-soft); }
+.notify-list p { margin: 0; }
+.notify-list a { border: 0; text-decoration: underline; text-underline-offset: 3px; }
+.notify-kind { font-size: .78rem; font-weight: 700; color: var(--accent); }
+.settings-block { margin: 0 0 36px; }
+.prefs { width: 100%; border-collapse: collapse; margin: 10px 0; }
+.prefs th { text-align: right; font-size: .85rem; color: var(--muted); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--rule-strong); }
+.prefs th:not(:first-child), .prefs td:not(:first-child) { text-align: center; width: 90px; }
+.prefs td { padding: 12px 8px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.prefs td span { display: block; }
+.prefs input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* profile */
+.pf { max-width: 860px; margin: 0 auto; }
+.pf-head { display: flex; gap: 24px; align-items: center; padding: 8px 0 24px; }
+.pf-info { flex: 1; min-width: 0; }
+.pf-name { margin: 0; font-size: 2rem; font-weight: 900; line-height: 1.3; }
+.pf-handle { margin: 0 0 6px; color: var(--muted); text-align: right; }
+.pf-bio { margin: 6px 0; color: var(--ink-2); max-width: 60ch; }
+.pf-me { display: flex; gap: 8px; margin-top: 10px; }
+.pf-stats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 28px; border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--rule); }
+.pf-stats div { padding: 14px 0; display: flex; flex-direction: column-reverse; }
+.pf-stats div + div { border-inline-start: 1px solid var(--rule); padding-inline-start: 16px; }
+.pf-stats dt { color: var(--muted); font-size: .85rem; }
+.pf-stats dd { margin: 0; font-size: 1.6rem; font-weight: 900; }
+.pf-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); }
+.pf-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.pf-sugg { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.pf-sugg-text { font-size: 1.25rem; font-weight: 800; }
+.pf-term { color: var(--ink-2); border-bottom: 1px solid var(--rule-strong); }
+.pf-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .92rem; }
+@media (max-width: 760px) {
+  .pf-head { gap: 16px; }
+  .pf-name { font-size: 1.5rem; }
+  .pf-stats { grid-template-columns: repeat(2, 1fr); }
+  .pf-stats div:nth-child(3) { border-inline-start: 0; padding-inline-start: 0; }
+}
+
+/* word page, lighter */
+.wp-kind { margin: 0 0 8px; }
+.kind-chip { font-size: .78rem; font-weight: 700; color: var(--accent); border-color: currentColor; }
+.wp-term { margin: 0 0 8px; }
+.wp-context { margin: 0 0 16px; font-size: 1rem; border-inline-start-width: 2px; }
+.wp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 0 0 16px; color: var(--muted); font-size: .88rem; }
+.wp-meta > span { display: inline-flex; align-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.wp-meta svg { opacity: .7; }
+.wp-meta-by .chip { border: 0; padding: 0; }
+.wp-actions { gap: 8px; flex-wrap: wrap; }
+.wp-actions .btn svg { margin-inline-end: 6px; vertical-align: -2px; }
+.wp-h { border-bottom: 0; padding-bottom: 4px; color: var(--muted); font-size: .9rem; }
+.wp-item { border-bottom: 0; padding: 16px 0; }
+.wp-item + .wp-item { border-top: 1px solid var(--rule); }
+.wp-add { border-top: 1px solid var(--rule-strong); }
+.more { position: relative; margin-inline-start: auto; }
+.wp-actions .more { margin-inline-start: 0; }
+.more-btn { width: 32px; height: 32px; color: var(--muted); background: transparent; }
+.more-btn:hover { color: var(--ink); background: var(--paper-2); }
+.more-pop { position: absolute; inset-inline-end: 0; top: 100%; z-index: 30; min-width: 170px; background: var(--surface-solid); border: 1px solid var(--ink); border-radius: 4px; padding: 4px 0; display: flex; flex-direction: column; }
+.wp-actions .more-pop { inset-inline-end: auto; inset-inline-start: 0; }
+.more-pop button { text-align: right; padding: 9px 14px; background: none; border: 0; font: inherit; font-size: .92rem; color: var(--ink); cursor: pointer; }
+.more-pop button:hover { background: var(--paper-2); }
+.more-pop button.danger { color: var(--accent); }
+@media (max-width: 760px) {
+  .wp { gap: 12px; padding-top: 8px; }
+  .wp-term { font-size: 2.6rem; }
+  .wp-context { margin-bottom: 10px; }
+  .wp-meta { margin-bottom: 12px; }
+}
+.tile-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.meta-ico { opacity: .65; }

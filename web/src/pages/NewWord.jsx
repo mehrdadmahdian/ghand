@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, KINDS } from '../api'
 import { useAuth } from '../auth'
+import { colorOf, patternOf, StylePicker } from '../components/share'
 
 export default function NewWord() {
   const { user } = useAuth()
@@ -13,6 +14,8 @@ export default function NewWord() {
   const [err, setErr] = useState('')
   const [dupId, setDupId] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [color, setColor] = useState(colorOf('paper'))
+  const [pattern, setPattern] = useState(patternOf('none'))
 
   if (user === undefined) return null
   if (!user) {
@@ -30,7 +33,7 @@ export default function NewWord() {
     setDupId(null)
     setBusy(true)
     try {
-      const { id } = await api.createWord({ term, kind, context, suggestions: alts.filter((a) => a.trim()) })
+      const { id } = await api.createWord({ term, kind, context, cardColor: color.key, cardPattern: pattern.key, suggestions: alts.filter((a) => a.trim()) })
       nav(`/w/${id}`)
     } catch (e) {
       setErr(e.message)
@@ -43,7 +46,7 @@ export default function NewWord() {
   return (
     <div className="card form-card narrow">
       <h1 className="page-title">طرح یک واژه</h1>
-      <p className="muted">واژه‌ای فرنگی که زیاد به کار می‌رود. اگر معادلی به ذهنت می‌رسد، همین‌جا بنویس.</p>
+      <p className="muted">واژه‌ای فرنگی که زیاد به کار می‌رود، چه معادل فارسی داشته باشد چه هیچ معادلی نداشته باشد.</p>
       <form onSubmit={submit} className="form">
         <label className="field">
           <span>واژه</span>
@@ -56,8 +59,7 @@ export default function NewWord() {
             {Object.entries(KINDS).map(([k, v]) => (
               <label key={k} className={`kind-opt ${kind === k ? 'on' : ''}`}>
                 <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} />
-                <strong>{v.label}</strong>
-                <span>{v.hint}</span>
+                <strong>{v.pick}</strong>
               </label>
             ))}
           </div>
@@ -68,12 +70,19 @@ export default function NewWord() {
           <textarea className="input" value={context} onChange={(e) => setContext(e.target.value)} placeholder="جمله‌ای که این واژه در آن به کار رفته" maxLength={500} rows={3} />
         </label>
         <div className="field">
-          <span>پیشنهاد تو (اختیاری)</span>
+          <span>{kind === 'coin' ? 'اگر واژه‌ای ساخته‌ای (اختیاری)' : 'پیشنهاد تو (اختیاری)'}</span>
           <div className="alts">
             {alts.map((a, i) => (
               <input key={i} className="input" value={a} maxLength={60} placeholder={['دیدگاه', 'نظر', 'یادداشت'][i]}
                 onChange={(e) => setAlts((xs) => xs.map((x, j) => (j === i ? e.target.value : x)))} />
             ))}
+          </div>
+        </div>
+        <div className="field">
+          <span>طرح کارت هم‌رسانی</span>
+          <p className="muted small">پیش‌فرض کارتی که دیگران برای هم‌رسانی این واژه می‌سازند. بعداً هم عوض می‌شود.</p>
+          <div className="new-style">
+            <StylePicker color={color} pattern={pattern} onColor={setColor} onPattern={setPattern} />
           </div>
         </div>
         {err && (

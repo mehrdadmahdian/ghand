@@ -77,6 +77,7 @@ function Reports() {
                 <div className="admin-row-title">
                   <Link to={`/w/${r.wordId}`} target="_blank" className="strong-link">{r.wordTerm}</Link>
                   {r.wordHidden && <span className="chip chip-hidden">پنهان</span>}
+                  {r.suggestion && <span className="chip">پیشنهاد «{r.suggestion}»</span>}
                   <span className="chip chip-warn">{REPORT_REASONS[r.reason]}</span>
                   {r.openForWord > 1 && <span className="chip">{faNum(r.openForWord)} گزارش باز</span>}
                 </div>
@@ -87,7 +88,8 @@ function Reports() {
               </div>
               {r.status === 'open' && (
                 <div className="admin-row-actions">
-                  <button className="btn btn-sm btn-danger" onClick={() => act(r.id, 'hide')}>پنهانش کن</button>
+                  {r.suggestionId && <button className="btn btn-sm btn-danger" onClick={() => act(r.id, 'remove_suggestion')}>پاک‌کردن پیشنهاد</button>}
+                  <button className={`btn btn-sm ${r.suggestionId ? 'btn-ghost' : 'btn-danger'}`} onClick={() => act(r.id, 'hide')}>پنهان‌کردن واژه</button>
                   <button className="btn btn-sm btn-ghost" onClick={() => act(r.id, 'dismiss')}>مشکلی نداره</button>
                 </div>
               )}
@@ -358,7 +360,8 @@ function Roles() {
 }
 
 const LOG_LABELS = {
-  'report.hide': 'گزارش را پذیرفت و واژه را پنهان کرد', 'report.dismiss': 'گزارش را رد کرد',
+  'report.hide': 'گزارش را پذیرفت و واژه را پنهان کرد', 'report.dismiss': 'گزارش را رد کرد', 'report.remove_suggestion': 'گزارش را پذیرفت و پیشنهاد را پاک کرد',
+  'owner.word_edit': 'واژه‌ی خودش را ویرایش کرد', 'owner.suggestion_edit': 'پیشنهاد خودش را ویرایش کرد',
   'user.block': 'مسدود کرد', 'user.unblock': 'مسدودی را برداشت', 'user.signout': 'از همه‌جا بیرون کرد',
   'user.edit': 'نمایه را ویرایش کرد', 'user.wipe_votes': 'رأی‌ها را پاک کرد', 'user.delete_content': 'نوشته‌ها را پاک کرد',
   'user.delete': 'حساب را حذف کرد', 'user.role': 'نقش را عوض کرد',
