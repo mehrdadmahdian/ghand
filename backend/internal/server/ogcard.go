@@ -262,21 +262,25 @@ func renderOGCard(w *store.Word, origin string, photo *ogPhoto) ([]byte, error) 
 	drawLine(img, "پیشنهاد بده، رأی بده", faceMed, 24, right, foot, withAlpha(t.soft, 220))
 
 	y := pad + mark + 96
-	// The loanword, struck through.
-	drawLine(img, "به‌جای", faceBold, 28, right, y, withAlpha(t.soft, 230))
-	y += 92
-	termSize := fitSize(w.Term, faceBlack, 84, contentW*0.9, 36)
-	tw := drawLine(img, w.Term, faceBlack, termSize, right, y, withAlpha(t.fg, 190))
-	fillRect(img, right-tw-6, y-termSize*0.36, right+6, y-termSize*0.36+termSize/12, withAlpha(t.fg, 170))
+	// The loanword is the biggest thing on the card; the suggestion answers it.
+	if !w.NoNeed {
+		drawLine(img, "به‌جای", faceBold, 28, right, y, withAlpha(t.soft, 230))
+	}
+	y += 116
+	termSize := fitSize(w.Term, faceBlack, 120, contentW, 40)
+	drawLine(img, w.Term, faceBlack, termSize, right, y, t.fg)
 
-	y += 70
-	if w.Top != nil && w.Top.Text != "" {
+	y += 62
+	if w.NoNeed {
+		y += 60
+		drawLine(img, "نیازی به جایگزین نیست", faceBold, 48, right, y, withAlpha(t.soft, 240))
+	} else if w.Top != nil && w.Top.Text != "" {
 		drawLine(img, "بگوییم:", faceBold, 28, right, y, withAlpha(t.soft, 230))
-		y += 116
-		size := fitSize(w.Top.Text, faceBlack, 112, contentW, 40)
-		aw := lineWidth(w.Top.Text, faceBlack, size)
+		y += 88
+		size := fitSize(w.Top.Text, faceBold, 76, contentW, 32)
+		aw := lineWidth(w.Top.Text, faceBold, size)
 		fillRect(img, right-aw-16, y-size*0.32, right+16, y+size*0.02, withAlpha(t.accent, 90))
-		drawLine(img, w.Top.Text, faceBlack, size, right, y, t.fg)
+		drawLine(img, w.Top.Text, faceBold, size, right, y, t.fg)
 	} else {
 		y += 60
 		drawLine(img, "چه بگوییم؟ پیشنهادت را بنویس.", faceBold, 44, right, y, t.fg)
@@ -347,7 +351,7 @@ func (s *Server) handleOGImage(w http.ResponseWriter, r *http.Request) {
 	if photo != nil {
 		photoKey = fmt.Sprintf("%v|%s|%.3f|%.3f", *word.CardImage, photo.tone, photo.focusX, photo.focusY) + fmt.Sprintf("|%.2f|%.2f", photo.veil, photo.inset)
 	}
-	sum := sha256.Sum256([]byte(fmt.Sprintf("v2|%s|%s|%s|%s|%s", word.Term, top, word.CardColor, photoKey, s.cfg.AppOrigin)))
+	sum := sha256.Sum256([]byte(fmt.Sprintf("v4|%s|%s|%v|%s|%s|%s", word.Term, top, word.NoNeed, word.CardColor, photoKey, s.cfg.AppOrigin)))
 	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(304)

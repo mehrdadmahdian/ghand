@@ -54,7 +54,9 @@ func (s *Server) handleOG(w http.ResponseWriter, r *http.Request) {
 			data["URL"] = fmt.Sprintf("%s/w/%d", s.cfg.AppOrigin, id)
 			data["Title"] = fmt.Sprintf("به‌جای «%s» چه بگوییم؟", word.Term)
 			data["Image"] = fmt.Sprintf("%s/api/og/words/%d/card.png", s.cfg.AppOrigin, id)
-			if word.Top != nil {
+			if word.NoNeed {
+				data["Title"] = fmt.Sprintf("«%s»: نیازی به جایگزین نیست", word.Term)
+			} else if word.Top != nil {
 				data["Desc"] = fmt.Sprintf("پیشنهاد پیشتاز: «%s» · %s پیشنهاد و %s رأی تا امروز.",
 					word.Top.Text, faDigits(word.SuggestionCount), faDigits(word.VoteCount))
 			}

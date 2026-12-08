@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api'
+import { api, faNum } from '../api'
 import { SubscribeBox, WordRow, WordTile } from '../components/ui'
 
 const sorts = [
@@ -14,6 +14,12 @@ const kinds = [
   { key: '', label: 'همه' },
   { key: 'find', label: 'معادل‌یابی' },
   { key: 'coin', label: 'واژه‌سازی' },
+]
+
+// Status filters, with counts from the server.
+const filters = [
+  { key: 'empty', label: 'بی‌پیشنهاد' },
+  { key: 'noneed', label: 'جایگزین نمی‌خواهد' },
 ]
 
 const DAY = 24 * 60 * 60 * 1000
@@ -45,6 +51,8 @@ export default function Home() {
   const loading = useRef(false)
   useEffect(() => { localStorage.setItem('homeView', view) }, [view])
   const [kind, setKind] = useState('')
+  const [filter, setFilter] = useState('')
+  const [counts, setCounts] = useState(null)
   const [q, setQ] = useState('')
   const [words, setWords] = useState(null)
   const [more, setMore] = useState(false)
@@ -53,20 +61,21 @@ export default function Home() {
   useEffect(() => {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => {
-      api.words({ sort, q, kind }).then((d) => {
+      api.words({ sort, q, kind, filter }).then((d) => {
+        if (d.counts) setCounts(d.counts)
         setLayout(layoutPage(d.words))
         setWords(d.words)
         setMore(d.words.length === 20)
       }).catch(() => setWords([]))
     }, q ? 250 : 0)
     return () => clearTimeout(timer.current)
-  }, [sort, q, kind])
+  }, [sort, q, kind, filter])
 
   async function loadMore() {
     if (loading.current || !words) return
     loading.current = true
     try {
-      const d = await api.words({ sort, q, kind, offset: words.length })
+      const d = await api.words({ sort, q, kind, filter, offset: words.length })
       setLayout((l) => ({ ...l, ...layoutPage(d.words) }))
       setWords((w) => [...w, ...d.words])
       setMore(d.words.length === 20)
@@ -86,8 +95,8 @@ export default function Home() {
   return (
     <>
       <section className="hm-head">
-        <h1>معادل فارسی واژه‌های فرنگی</h1>
-        <p className="hm-lead">واژه‌ای را طرح کن، معادل پیشنهاد بده و به بهترین پیشنهاد رأی بده.</p>
+        <h1>به‌جای واژه‌ی بیگانه چه بگوییم؟</h1>
+        <p className="hm-lead">برابرهای فارسی را با هم پیدا می‌کنیم و بهترینش را برمی‌گزینیم.</p>
         {/* Results update as you type; Enter just jumps to them. */}
         <form className="hm-search" role="search" onSubmit={(e) => { e.preventDefault(); e.currentTarget.querySelector('input').blur(); document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth' }) }}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path d="M10.5 4a6.5 6.5 0 015.2 10.4l4 4-1.4 1.4-4-4A6.5 6.5 0 1110.5 4zm0 2a4.5 4.5 0 100 9 4.5 4.5 0 000-9z" fill="currentColor" /></svg>
@@ -110,6 +119,13 @@ export default function Home() {
                 <button key={k.key} className={kind === k.key ? 'on' : ''} onClick={() => setKind(k.key)}>{k.label}</button>
               ))}
             </div>
+            <div className="hm-kinds hm-filters" role="group" aria-label="وضعیت">
+              {filters.map((f) => (
+                <button key={f.key} className={filter === f.key ? 'on' : ''} aria-pressed={filter === f.key} onClick={() => setFilter(filter === f.key ? '' : f.key)}>
+                  {f.label}{counts && <span className="hm-count">{faNum(counts[f.key === 'empty' ? 'empty' : 'noNeed'])}</span>}
+                </button>
+              ))}
+            </div>
             <div className="hm-view" role="group" aria-label="نما">
               <button className={view === 'cards' ? 'on' : ''} onClick={() => setView('cards')} aria-label="نمای کارتی" title="نمای کارتی">
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path fill="currentColor" d="M3 3h8v10H3zm10 0h8v6h-8zM3 15h8v6H3zm10-4h8v10h-8z" /></svg>
@@ -125,7 +141,7 @@ export default function Home() {
           <div className="hm-loading">…</div>
         ) : words.length === 0 ? (
           <div className="empty">
-            {q ? <>«{q}» هنوز مطرح نشده. <Link to="/new">طرحش کن</Link>.</> : 'هنوز واژه‌ای نیست.'}
+            {q ? <>«{q}» هنوز مطرح نشده. <Link to="/new">طرحش کن</Link>.</> : filter === 'empty' ? 'همه‌ی واژه‌ها دست‌کم یک پیشنهاد دارند.' : filter === 'noneed' ? 'هنوز واژه‌ای این‌طور علامت نخورده.' : 'هنوز واژه‌ای نیست.'}
           </div>
         ) : view === 'cards' ? (
           <div className="tiles">

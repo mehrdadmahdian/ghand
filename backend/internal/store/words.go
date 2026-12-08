@@ -48,6 +48,7 @@ type Word struct {
 	Suggestions     []Suggestion `json:"suggestions,omitempty"`
 	Hidden          bool         `json:"hidden,omitempty"`
 	Kind            string       `json:"kind"`
+	NoNeed          bool         `json:"noNeed"`      // «نیازی به جایگزین نیست»
 	RecentVotes     int          `json:"recentVotes"` // votes in the last 7 days
 	Tops            []TopAlt     `json:"tops"`        // up to three leading alternatives
 	CardColor       string       `json:"cardColor"`   // share-card look picked by the owner
@@ -84,10 +85,12 @@ type ListOpts struct {
 	// Admin views include hidden words.
 	IncludeHidden bool
 	Kind          string // "" | "find" | "coin"
+	// "" | "empty" (no suggestions yet, and a replacement is wanted) | "noneed"
+	Filter string
 }
 
 const wordSelect = `
-SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind, w.card_color, w.card_pattern, w.card_image_id, w.edited_at,
+SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind, w.card_color, w.card_pattern, w.card_image_id, w.edited_at, w.no_need,
        u.username, u.display_name, u.avatar_url,
        (SELECT count(*) FROM suggestions s WHERE s.word_id = w.id) AS sugg_count,
        (SELECT count(*) FROM votes v JOIN suggestions s ON s.id = v.suggestion_id WHERE s.word_id = w.id) AS vote_count,
@@ -128,8 +131,10 @@ WHERE ($1 = '' OR w.term ILIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM suggest
   AND ($5 OR w.hidden_at IS NULL)
   AND w.queued_pos IS NULL
   AND ($6 = '' OR w.kind = $6)
+  AND ($7 <> 'empty' OR (NOT w.no_need AND NOT EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id)))
+  AND ($7 <> 'noneed' OR w.no_need)
 ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
-	rows, err := s.DB.Query(ctx, q, o.Query, o.CreatedBy, o.Limit, o.Offset, o.IncludeHidden, o.Kind)
+	rows, err := s.DB.Query(ctx, q, o.Query, o.CreatedBy, o.Limit, o.Offset, o.IncludeHidden, o.Kind, o.Filter)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +145,7 @@ ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 		var un, dn, av, topText *string
 		var topScore *int
 		var tops []byte
-		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops); err != nil {
+		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops); err != nil {
 			return nil, err
 		}
 		json.Unmarshal(tops, &w.Tops)
@@ -160,7 +165,7 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 	var un, dn, av, topText *string
 	var topScore *int
 	var tops []byte
-	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops)
+	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -283,6 +288,44 @@ func (s *Store) Stats(ctx context.Context) (Stats, error) {
 	err := s.DB.QueryRow(ctx, `SELECT (SELECT count(*) FROM words WHERE hidden_at IS NULL), (SELECT count(*) FROM suggestions), (SELECT count(*) FROM votes), (SELECT count(*) FROM users)`).
 		Scan(&st.Words, &st.Suggestions, &st.Votes, &st.People)
 	return st, err
+}
+
+// FilterCounts gives the home chips their numbers.
+type FilterCounts struct {
+	Empty  int `json:"empty"`
+	NoNeed int `json:"noNeed"`
+}
+
+func (s *Store) FilterCounts(ctx context.Context) (FilterCounts, error) {
+	var c FilterCounts
+	err := s.DB.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE NOT w.no_need AND NOT EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id)),
+		count(*) FILTER (WHERE w.no_need)
+		FROM words w WHERE w.hidden_at IS NULL AND w.queued_pos IS NULL`).Scan(&c.Empty, &c.NoNeed)
+	return c, err
+}
+
+// SetNoNeed marks a word «نیازی به جایگزین نیست» or clears it. Staff may do it
+// any time; the author only while nobody has voted.
+func (s *Store) SetNoNeed(ctx context.Context, id, userID int64, staff, value bool) error {
+	var owner *int64
+	var votes int
+	err := s.DB.QueryRow(ctx, `SELECT w.created_by,
+		(SELECT count(*) FROM votes v JOIN suggestions sg ON sg.id=v.suggestion_id WHERE sg.word_id=w.id)::int
+		FROM words w WHERE w.id=$1 AND w.hidden_at IS NULL`, id).Scan(&owner, &votes)
+	if err != nil {
+		return notFound(err)
+	}
+	if !staff {
+		if owner == nil || *owner != userID {
+			return ErrForbidden
+		}
+		if votes > 0 {
+			return ErrLocked
+		}
+	}
+	_, err = s.DB.Exec(ctx, `UPDATE words SET no_need=$2 WHERE id=$1`, id, value)
+	return err
 }
 
 // OwnerEditWord lets the author change their word. The term and kind can only

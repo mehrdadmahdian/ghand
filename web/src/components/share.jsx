@@ -459,7 +459,7 @@ export async function renderCard(canvas, { word, format, color, pattern, photo, 
   let y = footerY - (wide ? 70 : 100)
 
   // Runner-up suggestions as pills with vote share.
-  const rest = wide ? [] : sugg.slice(1)
+  const rest = wide || word.noNeed ? [] : sugg.slice(1)
   for (let i = rest.length - 1; i >= 0; i--) {
     const s = rest[i]
     const rowH = 88
@@ -483,9 +483,17 @@ export async function renderCard(canvas, { word, format, color, pattern, photo, 
     y -= 120
   }
 
+  // «نیازی به جایگزین نیست»: the loanword stays, so no «به‌جای» and no leader.
+  if (word.noNeed) {
+    fitFont(ctx, 'نیازی به جایگزین نیست', 700, wide ? 56 : 64, contentW)
+    ctx.fillStyle = soft(0.9)
+    ctx.fillText('نیازی به جایگزین نیست', right, y)
+    y -= wide ? 100 : 120
+  }
+
   // The leading alternative, highlighted like a marker stroke.
-  if (top) {
-    const size = fitFont(ctx, top.text, 900, wide ? 150 : 170, contentW)
+  if (top && !word.noNeed) {
+    const size = fitFont(ctx, top.text, 800, wide ? 92 : 104, contentW)
     const tw = ctx.measureText(top.text).width
     ctx.fillStyle = bg.tile ? ink(0.35) : dark ? red(0.95) : red(0.22)
     roundRect(ctx, right - tw - 20, y - size * 0.34, tw + 40, size * 0.34, 6)
@@ -499,21 +507,16 @@ export async function renderCard(canvas, { word, format, color, pattern, photo, 
     y -= wide ? 70 : 90
   }
 
-  // The loanword, struck through.
-  const termSize = fitFont(ctx, word.term, 800, wide ? 92 : 110, contentW - 140)
-  ctx.fillStyle = soft(0.78)
+  // The loanword: the biggest thing on the card, so it's clear what the card
+  // is about; the suggestion above sits under it as the answer.
+  const termSize = fitFont(ctx, word.term, 900, wide ? 140 : 170, contentW)
+  ctx.fillStyle = fg
   ctx.fillText(word.term, right, y)
-  const termW = ctx.measureText(word.term).width
-  ctx.strokeStyle = dark ? 'rgba(255,255,255,0.7)' : 'rgba(28,26,22,0.6)'
-  ctx.lineWidth = Math.max(6, termSize / 14)
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.moveTo(right + 6, y - termSize * 0.33)
-  ctx.lineTo(right - termW - 6, y - termSize * 0.33)
-  ctx.stroke()
-  ctx.font = `600 ${wide ? 34 : 40}px ${FONT}`
-  ctx.fillStyle = soft(0.85)
-  ctx.fillText('به‌جای', right, y - termSize * 1.05)
+  if (!word.noNeed) {
+    ctx.font = `600 ${wide ? 34 : 40}px ${FONT}`
+    ctx.fillStyle = soft(0.85)
+    ctx.fillText('به‌جای', right, y - termSize * 1.05)
+  }
 
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
 }
@@ -589,6 +592,13 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
     try { return !!navigator.canShare?.({ files: [new File([''], 'x.png', { type: 'image/png' })] }) } catch { return false }
   }, [])
   const canShare = typeof navigator.share === 'function'
+  // Desktop browsers can't attach a file to a post through a link, but most can
+  // put the image on the clipboard: copy it, open the composer, paste.
+  const canCopyImage = typeof window.ClipboardItem === 'function' && !!navigator.clipboard?.write
+  // Previews (the card under a link) need a public address; x.com and Telegram
+  // can't fetch a page from localhost.
+  const isLocal = /^(localhost|127\.|0\.0\.0\.0|\[::1\]|192\.168\.|10\.)/.test(window.location.hostname)
+  const [imgCopied, setImgCopied] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -656,6 +666,28 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
     if (what !== 'link' && canShareFiles && blob) data.files = [new File([blob], fileName, { type: 'image/png' })]
     if (what !== 'image') { data.text = text; data.url = link }
     try { await navigator.share(data) } catch { /* cancelled */ }
+  }
+
+  async function copyImage() {
+    if (!blob) return false
+    try {
+      await navigator.clipboard.write([new window.ClipboardItem({ 'image/png': blob })])
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  // Image and link together on a site without a share sheet: put the image on
+  // the clipboard first, then open the composer with the text and link.
+  async function openWithImage(e, i) {
+    if (what === 'link' || !canCopyImage) return
+    e.preventDefault()
+    const win = window.open('about:blank', '_blank', 'noopener=no')
+    const ok = await copyImage()
+    setImgCopied(ok ? i.label : '')
+    if (win) win.location.href = i.href
+    else window.open(i.href, '_blank', 'noopener')
   }
 
   async function copyLink() {
@@ -747,18 +779,36 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
                   دانلود تصویر
                 </a>
               )}
+              {what !== 'link' && canCopyImage && (
+                <button className="btn btn-ghost" disabled={!blob} onClick={async () => setImgCopied((await copyImage()) ? 'copy' : '')}>
+                  {imgCopied === 'copy' ? 'تصویر کپی شد ✓' : 'کپی تصویر'}
+                </button>
+              )}
               {what !== 'image' && (
                 <button className="btn btn-ghost" onClick={copyLink}>{copied ? 'برداشته شد ✓' : what === 'link' ? 'رونوشت پیوند' : 'رونوشت متن و پیوند'}</button>
               )}
             </div>
+            {what !== 'link' && (
+              <p className="muted small">اینستاگرام پیوند را در پست نمی‌پذیرد: تصویر را دانلود کن یا {canShareFiles ? 'با «فرستادن…» مستقیم به اینستاگرام بفرست' : 'روی گوشی با «فرستادن…» مستقیم بفرست'} و پیوند را در استوری (برچسب پیوند) یا بیو بگذار.</p>
+            )}
             {what !== 'image' && (
               <>
                 <div className="intents">
                   {intents.map((i) => (
-                    <a key={i.label} href={i.href} target="_blank" rel="noopener noreferrer">{i.label}</a>
+                    <a key={i.label} href={i.href} target="_blank" rel="noopener noreferrer" onClick={(e) => openWithImage(e, i)}>{i.label}</a>
                   ))}
                 </div>
-                <p className="muted small">پیوند در تلگرام، ایکس و واتس‌اپ با تصویر کارت این واژه نشان داده می‌شود.</p>
+                {imgCopied && imgCopied !== 'copy' && (
+                  <p className="share-hint">تصویر کپی شد. در پنجره‌ی {imgCopied} که باز شد، ⌘V یا Ctrl+V بزن تا تصویر هم کنار متن و پیوند بنشیند.</p>
+                )}
+                {what === 'both' && canCopyImage && !imgCopied && (
+                  <p className="muted small">با زدن هر کدام، تصویر کپی می‌شود و پنجره‌ی نوشتن با متن و پیوند باز می‌شود؛ فقط تصویر را آنجا بچسبان.</p>
+                )}
+                {isLocal ? (
+                  <p className="share-hint">سایت الان روی {window.location.host} است و ایکس و تلگرام به آن دسترسی ندارند؛ پس زیر پیوند پیش‌نمایشی نمی‌آید و پیوند برای دیگران باز نمی‌شود. روی دامنه‌ی واقعی هر دو کار می‌کنند.</p>
+                ) : (
+                  <p className="muted small">پیوند در تلگرام، ایکس و واتس‌اپ با تصویر کارت این واژه نشان داده می‌شود.</p>
+                )}
               </>
             )}
           </div>
