@@ -178,6 +178,7 @@ func (s *Server) handleAdminEditSuggestion(w http.ResponseWriter, r *http.Reques
 		Text     *string `json:"text"`
 		Note     *string `json:"note"`
 		Official *bool   `json:"official"`
+		Example  *string `json:"example"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -191,7 +192,16 @@ func (s *Server) handleAdminEditSuggestion(w http.ResponseWriter, r *http.Reques
 			writeErr(w, 400, "پیشنهاد باید بین ۱ تا ۶۰ نویسه باشد")
 			return
 		}
-		err := s.st.UpdateSuggestion(r.Context(), id, text, note)
+		var example *string
+		if req.Example != nil {
+			e := cleanText(*req.Example)
+			if runeLen(e) > 300 {
+				writeErr(w, 400, "جمله‌ی نمونه حداکثر ۳۰۰ نویسه است")
+				return
+			}
+			example = &e
+		}
+		err := s.st.UpdateSuggestion(r.Context(), id, text, note, example)
 		if errors.Is(err, store.ErrDuplicate) {
 			writeErr(w, 409, "این پیشنهاد از قبل هست")
 			return

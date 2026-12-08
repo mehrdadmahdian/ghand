@@ -203,7 +203,7 @@ func (s *Store) MakeAdmin(ctx context.Context, email string) error {
 	return nil
 }
 
-// SetTheme stores the person's colour theme ('' = follow the site default).
+// SetTheme stores the person's colour theme (” = follow the site default).
 func (s *Store) SetTheme(ctx context.Context, id int64, theme string) error {
 	_, err := s.DB.Exec(ctx, `UPDATE users SET theme=$2 WHERE id=$1`, id, theme)
 	return err

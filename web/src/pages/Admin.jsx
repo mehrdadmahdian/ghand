@@ -80,6 +80,7 @@ function Overview({ go, tabs }) {
 }
 
 function Reports() {
+  const { user } = useAuth()
   const [status, setStatus] = useState('open')
   const [data, reload, err] = useLoad(() => api.admin.reports(status), [status])
   async function act(id, action) {
@@ -103,9 +104,12 @@ function Reports() {
                   <Link to={`/w/${r.wordId}`} target="_blank" className="strong-link">{r.wordTerm}</Link>
                   {r.wordHidden && <span className="chip chip-hidden">پنهان</span>}
                   {r.suggestion && <span className="chip">پیشنهاد «{r.suggestion}»</span>}
+                  {r.commentId && <span className="chip">گفت‌وگو</span>}
+                  {r.noteId && <span className="chip">شعر یا نقل‌قول</span>}
                   <span className="chip chip-warn">{REPORT_REASONS[r.reason]}</span>
                   {r.openForWord > 1 && <span className="chip">{faNum(r.openForWord)} گزارش باز</span>}
                 </div>
+                {(r.comment || r.noteBody) && <p className="admin-quote">{r.comment || r.noteBody}</p>}
                 {r.note && <p className="admin-note">«{r.note}»</p>}
                 <p className="muted small">
                   از {r.reporter ? <Link to={`/u/${r.reporter.username}`}>{r.reporter.displayName}</Link> : 'کاربر پاک‌شده'} · {timeAgo(r.createdAt)}
@@ -114,7 +118,8 @@ function Reports() {
               {r.status === 'open' && (
                 <div className="admin-row-actions">
                   {r.suggestionId && <button className="btn btn-sm btn-danger" onClick={() => act(r.id, 'remove_suggestion')}>پاک‌کردن پیشنهاد</button>}
-                  <button className={`btn btn-sm ${r.suggestionId ? 'btn-ghost' : 'btn-danger'}`} onClick={() => act(r.id, 'hide')}>پنهان‌کردن واژه</button>
+                  {(r.commentId || r.noteId) && can(user, 'talk.moderate') && <button className="btn btn-sm btn-danger" onClick={() => act(r.id, 'remove_talk')}>پاک‌کردن نوشته</button>}
+                  <button className={`btn btn-sm ${r.suggestionId || r.commentId || r.noteId ? 'btn-ghost' : 'btn-danger'}`} onClick={() => act(r.id, 'hide')}>پنهان‌کردن واژه</button>
                   <button className="btn btn-sm btn-ghost" onClick={() => act(r.id, 'dismiss')}>مشکلی نداره</button>
                 </div>
               )}
@@ -386,6 +391,9 @@ function Roles() {
 
 const LOG_LABELS = {
   'report.hide': 'گزارش را پذیرفت و واژه را پنهان کرد', 'report.dismiss': 'گزارش را رد کرد', 'report.remove_suggestion': 'گزارش را پذیرفت و پیشنهاد را پاک کرد',
+  'report.remove_talk': 'گزارش را پذیرفت و نوشته را پاک کرد',
+  'comment.edit': 'نوشته‌ای در گفت‌وگو را ویرایش کرد', 'comment.delete': 'نوشته‌ای در گفت‌وگو را پاک کرد',
+  'note.edit': 'شعر یا نقل‌قولی را ویرایش کرد', 'note.delete': 'شعر یا نقل‌قولی را پاک کرد',
   'owner.word_edit': 'واژه‌ی خودش را ویرایش کرد', 'owner.suggestion_edit': 'پیشنهاد خودش را ویرایش کرد',
   'user.block': 'مسدود کرد', 'user.unblock': 'مسدودی را برداشت', 'user.signout': 'از همه‌جا بیرون کرد',
   'user.edit': 'نمایه را ویرایش کرد', 'user.wipe_votes': 'رأی‌ها را پاک کرد', 'user.delete_content': 'نوشته‌ها را پاک کرد',
@@ -406,7 +414,7 @@ function Log() {
   const target = (e) => {
     if (!e.targetId) return null
     if (e.targetType === 'word') return <Link to={`/w/${e.targetId}`}>واژه‌ی {faId(e.targetId)}</Link>
-    return <span>{{ user: 'کاربر', suggestion: 'پیشنهاد', report: 'گزارش', role: 'نقش' }[e.targetType] || e.targetType} {faId(e.targetId)}</span>
+    return <span>{{ user: 'کاربر', suggestion: 'پیشنهاد', report: 'گزارش', role: 'نقش', comment: 'نوشته', note: 'شعر/نقل‌قول' }[e.targetType] || e.targetType} {faId(e.targetId)}</span>
   }
   return (
     <>

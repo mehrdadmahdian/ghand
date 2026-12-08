@@ -110,6 +110,11 @@ func (s *Server) handleGetWord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	word.Followers, word.Following, _ = s.st.FollowInfo(r.Context(), id, viewerID(r))
+	word.CommentCount, _ = s.st.CommentCount(r.Context(), id)
+	if word.Notes, err = s.st.Notes(r.Context(), id, viewerID(r)); err != nil {
+		s.internal(w, err)
+		return
+	}
 	writeJSON(w, 200, word)
 }
 
@@ -177,8 +182,9 @@ func (s *Server) handleCreateWord(w http.ResponseWriter, r *http.Request) {
 }
 
 type createSuggestionReq struct {
-	Text string `json:"text"`
-	Note string `json:"note"`
+	Text    string `json:"text"`
+	Note    string `json:"note"`
+	Example string `json:"example"`
 }
 
 func (s *Server) handleCreateSuggestion(w http.ResponseWriter, r *http.Request) {
@@ -191,16 +197,20 @@ func (s *Server) handleCreateSuggestion(w http.ResponseWriter, r *http.Request) 
 	if !readJSON(w, r, &req) {
 		return
 	}
-	text, note := cleanText(req.Text), cleanParagraph(req.Note)
+	text, note, example := cleanText(req.Text), cleanParagraph(req.Note), cleanText(req.Example)
 	if n := runeLen(text); n < 1 || n > 60 {
 		writeErr(w, 400, "پیشنهاد باید بین ۱ تا ۶۰ نویسه باشد")
+		return
+	}
+	if runeLen(example) > 300 {
+		writeErr(w, 400, "جمله‌ی نمونه حداکثر ۳۰۰ نویسه است")
 		return
 	}
 	if runeLen(note) > 300 {
 		writeErr(w, 400, "توضیح حداکثر ۳۰۰ نویسه است")
 		return
 	}
-	id, err := s.st.CreateSuggestion(r.Context(), currentUser(r).ID, wordID, text, note)
+	id, err := s.st.CreateSuggestion(r.Context(), currentUser(r).ID, wordID, text, note, example)
 	switch {
 	case errors.Is(err, store.ErrDuplicate):
 		writeErr(w, 409, "این پیشنهاد قبلاً ثبت شده؛ به آن رأی بدهید")
@@ -309,6 +319,8 @@ type reportReq struct {
 	Reason       string `json:"reason"`
 	Note         string `json:"note"`
 	SuggestionID *int64 `json:"suggestionId"`
+	CommentID    *int64 `json:"commentId"`
+	NoteID       *int64 `json:"noteId"`
 }
 
 var reportReasons = map[string]bool{"off_topic": true, "offensive": true, "spam": true, "duplicate": true, "other": true}
@@ -332,7 +344,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "توضیح حداکثر ۳۰۰ نویسه است")
 		return
 	}
-	err := s.st.CreateReport(r.Context(), currentUser(r).ID, wordID, req.SuggestionID, req.Reason, note)
+	err := s.st.CreateReport(r.Context(), currentUser(r).ID, wordID, store.ReportTarget{SuggestionID: req.SuggestionID, CommentID: req.CommentID, NoteID: req.NoteID}, req.Reason, note)
 	switch {
 	case errors.Is(err, store.ErrDuplicate):
 		writeErr(w, 409, "قبلاً این را گزارش داده‌ای؛ داریم بررسی‌اش می‌کنیم")

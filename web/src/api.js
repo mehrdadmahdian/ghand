@@ -50,6 +50,13 @@ export const api = {
   setNotifyPrefs: (prefs) => request('PUT', '/me/notify', { prefs }),
   cardStyle: (id, color, pattern) => request('PUT', `/words/${id}/card`, { color, pattern }),
   report: (id, b) => request('POST', `/words/${id}/report`, b),
+  comments: (id) => request('GET', `/words/${id}/comments`),
+  comment: (id, body, parentId) => request('POST', `/words/${id}/comments`, { body, parentId: parentId || null }),
+  editComment: (id, body) => request('PATCH', `/comments/${id}`, { body }),
+  deleteComment: (id) => request('DELETE', `/comments/${id}`),
+  addNote: (id, b) => request('POST', `/words/${id}/notes`, b),
+  editNote: (id, b) => request('PATCH', `/notes/${id}`, b),
+  deleteNote: (id) => request('DELETE', `/notes/${id}`),
   contact: (b) => request('POST', '/contact', b),
   subscribe: (email) => request('POST', '/subscribe', { email }),
   subscribeStatus: () => request('GET', '/subscribe/status'),
@@ -97,16 +104,26 @@ export const PERMISSIONS = {
   'reports.manage': 'رسیدگی به گزارش‌ها',
   'words.moderate': 'ویرایش، پنهان‌کردن و حذف واژه‌ها',
   'suggestions.moderate': 'ویرایش، حذف و رسمی‌کردن پیشنهادها',
+  'talk.moderate': 'ویرایش و حذف گفت‌وگو، شعر و نقل‌قول',
   'users.view': 'دیدن فهرست کاربرها و ایمیل‌ها',
   'users.manage': 'مسدودکردن، ویرایش و حذف کاربرها',
   'queue.manage': 'صف انتشار و تعداد روزانه',
   'messages.read': 'خواندن پیام‌های تماس',
 }
 
+export const NOTE_KINDS = {
+  poem: 'شعر',
+  quote: 'نقل‌قول',
+  usage: 'کاربرد',
+}
+
 export const NOTIFY_KINDS = {
   suggestion: { label: 'پیشنهاد تازه', hint: 'کسی برای واژه‌ای که دنبال می‌کنی پیشنهاد داد.' },
   lead: { label: 'عوض‌شدن پیشتاز', hint: 'پیشنهاد اول واژه‌ای که دنبال می‌کنی عوض شد.' },
   votes: { label: 'رأی به پیشنهاد تو', hint: 'پیشنهادت به ۱، ۵، ۱۰، ۲۵، ۵۰ و ۱۰۰ رأی رسید.' },
+  comment: { label: 'گفت‌وگو', hint: 'کسی در گفت‌وگوی واژه‌ای که دنبال می‌کنی چیزی نوشت.' },
+  reply: { label: 'جواب به تو', hint: 'کسی در گفت‌وگو جواب نوشته‌ی تو را داد.' },
+  note: { label: 'شعر و نقل‌قول', hint: 'برای واژه‌ای که دنبال می‌کنی شعر یا نقل‌قولی آمد.' },
 }
 
 export const KINDS = {

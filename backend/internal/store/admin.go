@@ -14,6 +14,10 @@ type Report struct {
 	WordHidden   bool       `json:"wordHidden"`
 	SuggestionID *int64     `json:"suggestionId"`
 	Suggestion   *string    `json:"suggestion"`
+	CommentID    *int64     `json:"commentId"`
+	Comment      *string    `json:"comment"`
+	NoteID       *int64     `json:"noteId"`
+	NoteBody     *string    `json:"noteBody"`
 	Reporter     *Author    `json:"reporter"`
 	Reason       string     `json:"reason"`
 	Note         string     `json:"note"`
@@ -24,12 +28,21 @@ type Report struct {
 	OpenForWord int `json:"openForWord"`
 }
 
-func (s *Store) CreateReport(ctx context.Context, reporterID, wordID int64, suggestionID *int64, reason, note string) error {
-	tag, err := s.DB.Exec(ctx, `INSERT INTO reports (word_id, suggestion_id, reporter_id, reason, note)
-		SELECT $1, $2, $3, $4, $5
+// ReportTarget says what inside a word is reported; all nil means the word.
+type ReportTarget struct {
+	SuggestionID *int64
+	CommentID    *int64
+	NoteID       *int64
+}
+
+func (s *Store) CreateReport(ctx context.Context, reporterID, wordID int64, t ReportTarget, reason, note string) error {
+	tag, err := s.DB.Exec(ctx, `INSERT INTO reports (word_id, suggestion_id, comment_id, note_id, reporter_id, reason, note)
+		SELECT $1, $2, $6, $7, $3, $4, $5
 		WHERE EXISTS (SELECT 1 FROM words WHERE id=$1)
-		  AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM suggestions WHERE id=$2 AND word_id=$1))`,
-		wordID, suggestionID, reporterID, reason, note)
+		  AND ($2::bigint IS NULL OR EXISTS (SELECT 1 FROM suggestions WHERE id=$2 AND word_id=$1))
+		  AND ($6::bigint IS NULL OR EXISTS (SELECT 1 FROM comments WHERE id=$6 AND word_id=$1 AND deleted_at IS NULL))
+		  AND ($7::bigint IS NULL OR EXISTS (SELECT 1 FROM word_notes WHERE id=$7 AND word_id=$1))`,
+		wordID, t.SuggestionID, reporterID, reason, note, t.CommentID, t.NoteID)
 	if isUnique(err) {
 		return ErrDuplicate
 	}
@@ -41,12 +54,14 @@ func (s *Store) CreateReport(ctx context.Context, reporterID, wordID int64, sugg
 
 func (s *Store) ListReports(ctx context.Context, status string, limit int) ([]Report, error) {
 	rows, err := s.DB.Query(ctx, `
-SELECT r.id, r.word_id, w.term, w.hidden_at IS NOT NULL, r.suggestion_id, sg.text,
+SELECT r.id, r.word_id, w.term, w.hidden_at IS NOT NULL, r.suggestion_id, sg.text, r.comment_id, c.body, r.note_id, wn.body,
        u.username, u.display_name, u.avatar_url, r.reason, r.note, r.status, r.created_at, r.resolved_at,
        (SELECT count(*) FROM reports r2 WHERE r2.word_id = r.word_id AND r2.status = 'open')::int
 FROM reports r
 JOIN words w ON w.id = r.word_id
 LEFT JOIN suggestions sg ON sg.id = r.suggestion_id
+LEFT JOIN comments c ON c.id = r.comment_id
+LEFT JOIN word_notes wn ON wn.id = r.note_id
 LEFT JOIN users u ON u.id = r.reporter_id
 WHERE ($1 = '' OR r.status = $1)
 ORDER BY r.created_at DESC LIMIT $2`, status, limit)
@@ -58,7 +73,7 @@ ORDER BY r.created_at DESC LIMIT $2`, status, limit)
 	for rows.Next() {
 		var r Report
 		var un, dn, av *string
-		if err := rows.Scan(&r.ID, &r.WordID, &r.WordTerm, &r.WordHidden, &r.SuggestionID, &r.Suggestion, &un, &dn, &av,
+		if err := rows.Scan(&r.ID, &r.WordID, &r.WordTerm, &r.WordHidden, &r.SuggestionID, &r.Suggestion, &r.CommentID, &r.Comment, &r.NoteID, &r.NoteBody, &un, &dn, &av,
 			&r.Reason, &r.Note, &r.Status, &r.CreatedAt, &r.ResolvedAt, &r.OpenForWord); err != nil {
 			return nil, err
 		}

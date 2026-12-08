@@ -11,6 +11,7 @@ var Permissions = []string{
 	"reports.manage",       // close reports, hide reported words
 	"words.moderate",       // hide, edit, delete words; set their card look
 	"suggestions.moderate", // edit, delete, mark official
+	"talk.moderate",        // edit or remove discussion comments, poems and quotes
 	"users.view",           // see the people list and emails
 	"users.manage",         // block, sign out, edit profiles, delete votes, delete accounts
 	"queue.manage",         // publishing queue and its pace
@@ -196,8 +197,9 @@ func (s *Store) DeleteWord(ctx context.Context, id int64) error {
 	return execOne(s.DB.Exec(ctx, `DELETE FROM words WHERE id=$1`, id))
 }
 
-func (s *Store) UpdateSuggestion(ctx context.Context, id int64, text, note string) error {
-	tag, err := s.DB.Exec(ctx, `UPDATE suggestions SET text=$2, note=$3, edited_at=now() WHERE id=$1`, id, text, note)
+// UpdateSuggestion is the staff edit; a nil example keeps the current one.
+func (s *Store) UpdateSuggestion(ctx context.Context, id int64, text, note string, example *string) error {
+	tag, err := s.DB.Exec(ctx, `UPDATE suggestions SET text=$2, note=$3, example=COALESCE($4, example), edited_at=now() WHERE id=$1`, id, text, note, example)
 	if isUnique(err) {
 		return ErrDuplicate
 	}

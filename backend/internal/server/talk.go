@@ -1,0 +1,221 @@
+package server
+
+import (
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/ghandeparsi/api/internal/store"
+)
+
+// Discussion about a word, and poems, quotes and usage notes attached to it.
+// Authors edit and delete their own; staff with talk.moderate can do both on
+// anything, and every staff action is logged.
+
+func snippet(s string) string {
+	s = strings.ReplaceAll(s, "\n", " ")
+	if r := []rune(s); len(r) > 80 {
+		return string(r[:80]) + "…"
+	}
+	return s
+}
+
+func (s *Server) talkErr(w http.ResponseWriter, err error) {
+	if errors.Is(err, store.ErrForbidden) {
+		writeErr(w, 403, "فقط نویسنده می‌تواند این را عوض کند")
+		return
+	}
+	s.done(w, err)
+}
+
+// ---- comments ----
+
+func (s *Server) handleComments(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	// Same visibility as the word itself.
+	if _, err := s.st.GetWord(r.Context(), id, viewerID(r), currentUser(r).Can("words.moderate") || currentUser(r).Can("reports.manage")); err != nil {
+		s.done(w, err)
+		return
+	}
+	list, err := s.st.Comments(r.Context(), id, viewerID(r))
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"comments": list})
+}
+
+func commentBody(w http.ResponseWriter, raw string) (string, bool) {
+	body := cleanParagraph(raw)
+	if n := runeLen(body); n < 1 || n > 2000 {
+		writeErr(w, 400, "متن باید بین ۱ تا ۲۰۰۰ نویسه باشد")
+		return "", false
+	}
+	return body, true
+}
+
+func (s *Server) handleCreateComment(w http.ResponseWriter, r *http.Request) {
+	wordID, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	var req struct {
+		Body     string `json:"body"`
+		ParentID *int64 `json:"parentId"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	body, ok := commentBody(w, req.Body)
+	if !ok {
+		return
+	}
+	id, err := s.st.CreateComment(r.Context(), currentUser(r).ID, wordID, req.ParentID, body)
+	if err != nil {
+		s.done(w, err)
+		return
+	}
+	if err := s.st.OnNewComment(r.Context(), wordID, id, currentUser(r).ID, req.ParentID, snippet(body)); err != nil {
+		slog.Error("comment notifications", "err", err)
+	}
+	writeJSON(w, 201, map[string]int64{"id": id})
+}
+
+func (s *Server) handleEditComment(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	var req struct {
+		Body string `json:"body"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	body, ok := commentBody(w, req.Body)
+	if !ok {
+		return
+	}
+	u := currentUser(r)
+	staff := u.Can("talk.moderate")
+	err := s.st.EditComment(r.Context(), id, u.ID, false, body)
+	if errors.Is(err, store.ErrForbidden) && staff {
+		if err = s.st.EditComment(r.Context(), id, u.ID, true, body); err == nil {
+			s.audit(r, "comment.edit", "comment", id, snippet(body))
+		}
+	}
+	s.talkErr(w, err)
+}
+
+func (s *Server) handleDeleteComment(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	u := currentUser(r)
+	err := s.st.DeleteComment(r.Context(), id, u.ID, false)
+	if errors.Is(err, store.ErrForbidden) && u.Can("talk.moderate") {
+		if err = s.st.DeleteComment(r.Context(), id, u.ID, true); err == nil {
+			s.audit(r, "comment.delete", "comment", id, "")
+		}
+	}
+	s.talkErr(w, err)
+}
+
+// ---- notes ----
+
+type noteReq struct {
+	Kind   string `json:"kind"`
+	Body   string `json:"body"`
+	Source string `json:"source"`
+}
+
+func readNote(w http.ResponseWriter, r *http.Request) (kind, body, source string, ok bool) {
+	var req noteReq
+	if !readJSON(w, r, &req) {
+		return
+	}
+	kind, body, source = req.Kind, cleanParagraph(req.Body), cleanText(req.Source)
+	if !store.NoteKinds[kind] {
+		writeErr(w, 400, "نوع را انتخاب کن")
+		return
+	}
+	if n := runeLen(body); n < 1 || n > 600 {
+		writeErr(w, 400, "متن باید بین ۱ تا ۶۰۰ نویسه باشد")
+		return
+	}
+	if strings.Count(body, "\n") > 8 {
+		writeErr(w, 400, "حداکثر ۸ سطر")
+		return
+	}
+	if runeLen(source) > 120 {
+		writeErr(w, 400, "منبع حداکثر ۱۲۰ نویسه است")
+		return
+	}
+	return kind, body, source, true
+}
+
+func (s *Server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
+	wordID, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	kind, body, source, ok := readNote(w, r)
+	if !ok {
+		return
+	}
+	id, err := s.st.CreateNote(r.Context(), currentUser(r).ID, wordID, kind, body, source)
+	if err != nil {
+		s.done(w, err)
+		return
+	}
+	if err := s.st.OnNewNote(r.Context(), wordID, currentUser(r).ID, snippet(body)); err != nil {
+		slog.Error("note notifications", "err", err)
+	}
+	writeJSON(w, 201, map[string]int64{"id": id})
+}
+
+func (s *Server) handleEditNote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	kind, body, source, ok := readNote(w, r)
+	if !ok {
+		return
+	}
+	u := currentUser(r)
+	err := s.st.EditNote(r.Context(), id, u.ID, false, kind, body, source)
+	if errors.Is(err, store.ErrForbidden) && u.Can("talk.moderate") {
+		if err = s.st.EditNote(r.Context(), id, u.ID, true, kind, body, source); err == nil {
+			s.audit(r, "note.edit", "note", id, snippet(body))
+		}
+	}
+	s.talkErr(w, err)
+}
+
+func (s *Server) handleDeleteNote(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	u := currentUser(r)
+	err := s.st.DeleteNote(r.Context(), id, u.ID, false)
+	if errors.Is(err, store.ErrForbidden) && u.Can("talk.moderate") {
+		if err = s.st.DeleteNote(r.Context(), id, u.ID, true); err == nil {
+			s.audit(r, "note.delete", "note", id, "")
+		}
+	}
+	s.talkErr(w, err)
+}
