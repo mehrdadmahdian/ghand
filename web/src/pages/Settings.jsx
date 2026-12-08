@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, NOTIFY_KINDS } from '../api'
 import { useAuth } from '../auth'
+import { THEMES, ThemePicker, useTheme } from '../theme'
 
 export default function Settings() {
   const { user } = useAuth()
+  const { choice, site, setChoice } = useTheme()
   const [data, setData] = useState(null)
   const [msg, setMsg] = useState('')
   useEffect(() => { if (user) api.notifyPrefs().then(setData) }, [user?.id])
@@ -51,6 +53,11 @@ export default function Settings() {
             {msg && <p className="small">{msg}</p>}
           </>
         )}
+      </section>
+      <section className="settings-block">
+        <h2 className="section-title">طرح رنگی</h2>
+        <p className="muted">سایت را با کدام رنگ‌ها می‌بینی. انتخابت روی حسابت ذخیره می‌شود و در هر دستگاهی که وارد شوی همین را می‌بینی.</p>
+        <ThemePicker withDefault value={choice} siteLabel={THEMES[site]?.label} onPick={(t) => setChoice(t)} />
       </section>
       <section className="settings-block">
         <h2 className="section-title">نمایه</h2>

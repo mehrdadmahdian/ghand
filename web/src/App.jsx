@@ -1,6 +1,7 @@
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from './auth'
+import { ThemePicker, useTheme } from './theme'
 import { Avatar, Logo } from './components/ui'
 import Home from './pages/Home'
 import WordPage from './pages/WordPage'
@@ -127,6 +128,16 @@ function BottomBar() {
   )
 }
 
+function FooterTheme() {
+  const { theme, setChoice } = useTheme()
+  return (
+    <div className="footer-theme">
+      <span>طرح رنگی</span>
+      <ThemePicker value={theme} onPick={(t) => setChoice(t)} />
+    </div>
+  )
+}
+
 function Footer() {
   return (
     <footer className="footer">
@@ -135,11 +146,14 @@ function Footer() {
           <Logo />
           <p>جایی برای پیدا کردن و ساختن معادل فارسی واژه‌های فرنگی، با پیشنهاد و رأی همه.</p>
         </div>
-        <nav className="footer-links" aria-label="پیوندها">
-          <Link to="/about">درباره</Link>
-          <Link to="/rules">قوانین</Link>
-          <Link to="/contact">تماس</Link>
-        </nav>
+        <div className="footer-side">
+          <nav className="footer-links" aria-label="پیوندها">
+            <Link to="/about">درباره</Link>
+            <Link to="/rules">قوانین</Link>
+            <Link to="/contact">تماس</Link>
+          </nav>
+          <FooterTheme />
+        </div>
       </div>
       <p className="footer-note">پیشنهادها و رأی‌ها مال همه است و آزادانه می‌شود از آن‌ها استفاده کرد.</p>
     </footer>

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, can, faNum, PERMISSIONS, REPORT_REASONS, timeAgo } from '../api'
 import { useAuth } from '../auth'
 import { Avatar, KindBadge } from '../components/ui'
+import { THEMES, ThemePicker, useTheme } from '../theme'
 
 // Each tab shows only to people who hold its permission; `super` tabs are for the CLI-made admin.
 const TABS = [
@@ -13,8 +14,32 @@ const TABS = [
   { key: 'words', label: 'واژه‌ها', perm: 'words.moderate' },
   { key: 'messages', label: 'پیام‌ها', perm: 'messages.read' },
   { key: 'roles', label: 'نقش‌ها', super: true },
+  { key: 'look', label: 'ظاهر', super: true },
   { key: 'log', label: 'گزارش کارها', super: true },
 ]
+
+// Site look: the default colour theme for everyone who hasn't picked their own.
+function Look() {
+  const { site, setSiteTheme } = useTheme()
+  const [msg, setMsg] = useState('')
+  async function pick(t) {
+    setMsg('')
+    try {
+      await setSiteTheme(t)
+      setMsg(`طرح پیش‌فرض شد «${THEMES[t].label}».`)
+    } catch (e) {
+      setMsg(e.message)
+    }
+  }
+  return (
+    <section className="card admin-look">
+      <h2 className="section-title">طرح رنگی پیش‌فرض</h2>
+      <p className="muted">همه این طرح را می‌بینند، مگر کسانی که خودشان طرح دیگری انتخاب کرده‌اند (از پایین صفحه یا تنظیمات).</p>
+      <ThemePicker value={site} onPick={pick} />
+      {msg && <p className="small">{msg}</p>}
+    </section>
+  )
+}
 
 function useLoad(fn, deps) {
   const [data, setData] = useState(null)
@@ -371,7 +396,7 @@ const LOG_LABELS = {
   'suggestion.official': 'پیشنهاد را رسمی کرد', 'suggestion.unofficial': 'پیشنهاد را از رسمی درآورد',
   'role.create': 'نقش ساخت', 'role.update': 'نقش را ویرایش کرد', 'role.delete': 'نقش را حذف کرد',
   'queue.publish': 'از صف منتشر کرد', 'queue.front': 'در صف جلو انداخت', 'queue.remove': 'از صف برداشت',
-  'queue.add': 'به صف اضافه کرد', 'queue.pace': 'تعداد انتشار روزانه را عوض کرد',
+  'queue.add': 'به صف اضافه کرد', 'queue.pace': 'تعداد انتشار روزانه را عوض کرد', 'site.theme': 'طرح رنگی پیش‌فرض را عوض کرد',
 }
 
 const faId = (n) => new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(n)
@@ -548,7 +573,7 @@ export default function Admin() {
   if (user === undefined) return null
   if (!user?.isAdmin) return <div className="empty">این صفحه پیدا نشد.</div>
   const tabs = TABS.filter((t) => (t.super ? user.isSuperAdmin : !t.perm || can(user, t.perm)))
-  const Panel = { overview: Overview, queue: Queue, reports: Reports, users: Users, words: Words, messages: Messages, roles: Roles, log: Log }[tab]
+  const Panel = { overview: Overview, queue: Queue, reports: Reports, users: Users, words: Words, messages: Messages, roles: Roles, look: Look, log: Log }[tab]
   return (
     <div className="admin">
       <h1 className="page-title">مدیریت</h1>

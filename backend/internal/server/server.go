@@ -50,6 +50,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
 	mux.HandleFunc("GET /api/stats", s.handleStats)
+	mux.HandleFunc("GET /api/site", s.handleSite)
 
 	// Auth
 	mux.HandleFunc("GET /api/auth/providers", s.handleProviders)
@@ -93,6 +94,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/notifications/read", s.requireUser(http.HandlerFunc(s.handleMarkRead)))
 	mux.Handle("GET /api/me/notify", s.requireUser(http.HandlerFunc(s.handleGetPrefs)))
 	mux.Handle("PUT /api/me/notify", s.requireUser(s.limit(s.postLimit, s.handleSetPrefs)))
+	mux.Handle("PUT /api/me/theme", s.requireUser(s.limit(s.postLimit, s.handleSetMyTheme)))
 
 	// Owner (or staff) picks the share-card look.
 	mux.Handle("PUT /api/words/{id}/card", s.requireUser(s.limit(s.postLimit, s.handleCardStyle)))
@@ -135,6 +137,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/admin/roles/{id}", s.requireSuper(s.handleAdminDeleteRole))
 	mux.Handle("PUT /api/admin/users/{id}/role", s.requireSuper(s.handleAdminAssignRole))
 	mux.Handle("GET /api/admin/log", s.requireSuper(s.handleAdminLog))
+	mux.Handle("PUT /api/admin/site/theme", s.requireSuper(s.handleAdminSiteTheme))
 
 	return s.recoverer(s.securityHeaders(s.csrf(s.loadUser(mux))))
 }

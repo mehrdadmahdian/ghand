@@ -5,14 +5,18 @@ import '@fontsource-variable/vazirmatn'
 import './styles.css'
 import './paper.css'
 import './pages.css'
+import './themes.css'
 import App from './App'
 import { AuthProvider } from './auth'
+import { ThemeProvider } from './theme'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <App />
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,
