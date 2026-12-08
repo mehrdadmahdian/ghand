@@ -83,13 +83,28 @@ export function WordCard({ word }) {
   )
 }
 
-// Up/down vote control with optimistic update.
-export function Vote({ suggestion, onChange }) {
+// One line in the home list: loanword, leading alternative, counts.
+export function WordRow({ word }) {
+  return (
+    <Link to={`/w/${word.id}`} className="wrow">
+      <span className="wrow-term">{word.term}</span>
+      <span className="wrow-alt">{word.top ? word.top.text : <span className="wrow-none">هنوز پیشنهادی نیست</span>}</span>
+      <span className="wrow-meta">
+        <span>{faNum(word.suggestionCount)} پیشنهاد</span>
+        <span>{faNum(word.voteCount)} رأی</span>
+      </span>
+      <span className={`wrow-kind kind-${word.kind}`}>{word.kind === 'coin' ? KINDS.coin.label : ''}</span>
+      {word.hidden && <span className="chip chip-hidden">پنهان</span>}
+    </Link>
+  )
+}
+
+// Up/down vote with optimistic update.
+function useVote(suggestion, onChange) {
   const { user } = useAuth()
   const nav = useNavigate()
   const [busy, setBusy] = useState(false)
-
-  async function cast(v) {
+  return async function cast(v) {
     if (!user) return nav('/login')
     if (busy) return
     const next = suggestion.myVote === v ? 0 : v
@@ -106,15 +121,32 @@ export function Vote({ suggestion, onChange }) {
       setBusy(false)
     }
   }
+}
 
+const UpIcon = () => <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden><path d="M12 5l7 8h-4.5v6h-5v-6H5z" fill="currentColor" /></svg>
+const DownIcon = () => <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden><path d="M12 19l-7-8h4.5V5h5v6H19z" fill="currentColor" /></svg>
+
+export function Vote({ suggestion, onChange }) {
+  const cast = useVote(suggestion, onChange)
   return (
     <div className="vote" role="group" aria-label="رأی">
-      <button className={`vote-btn up ${suggestion.myVote === 1 ? 'on' : ''}`} onClick={() => cast(1)} aria-label="موافقم">
-        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 5l7 8h-4.5v6h-5v-6H5z" fill="currentColor" /></svg>
-      </button>
+      <button className={`vote-btn up ${suggestion.myVote === 1 ? 'on' : ''}`} onClick={() => cast(1)} aria-label="موافقم"><UpIcon /></button>
       <span className={`vote-score ${suggestion.score > 0 ? 'pos' : suggestion.score < 0 ? 'neg' : ''}`}>{faNum(suggestion.score)}</span>
-      <button className={`vote-btn down ${suggestion.myVote === -1 ? 'on' : ''}`} onClick={() => cast(-1)} aria-label="مخالفم">
-        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 19l-7-8h4.5V5h5v6H19z" fill="currentColor" /></svg>
+      <button className={`vote-btn down ${suggestion.myVote === -1 ? 'on' : ''}`} onClick={() => cast(-1)} aria-label="مخالفم"><DownIcon /></button>
+    </div>
+  )
+}
+
+// Two labelled buttons with their own counts, for the word page.
+export function VotePair({ suggestion, onChange }) {
+  const cast = useVote(suggestion, onChange)
+  return (
+    <div className="vpair" role="group" aria-label="رأی">
+      <button className={`vpair-btn up ${suggestion.myVote === 1 ? 'on' : ''}`} onClick={() => cast(1)} aria-pressed={suggestion.myVote === 1}>
+        <UpIcon /><span>موافق</span><b>{faNum(suggestion.up)}</b>
+      </button>
+      <button className={`vpair-btn down ${suggestion.myVote === -1 ? 'on' : ''}`} onClick={() => cast(-1)} aria-pressed={suggestion.myVote === -1}>
+        <DownIcon /><span>مخالف</span><b>{faNum(suggestion.down)}</b>
       </button>
     </div>
   )
