@@ -259,3 +259,27 @@ func (s *Store) MarkMessageRead(ctx context.Context, id int64, read bool) error 
 	}
 	return err
 }
+
+// ResolveByDeletingSuggestion removes the reported suggestion and closes every
+// open report about it.
+func (s *Store) ResolveByDeletingSuggestion(ctx context.Context, id, adminID int64) error {
+	tx, err := s.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	var sid *int64
+	if err := tx.QueryRow(ctx, `SELECT suggestion_id FROM reports WHERE id=$1`, id).Scan(&sid); err != nil {
+		return notFound(err)
+	}
+	if sid == nil {
+		return ErrNotFound
+	}
+	if _, err := tx.Exec(ctx, `UPDATE reports SET status='resolved', resolved_by=$2, resolved_at=now() WHERE (id=$1 OR suggestion_id=$3) AND status='open'`, id, adminID, *sid); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM suggestions WHERE id=$1`, *sid); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

@@ -22,8 +22,9 @@ type Suggestion struct {
 	Score      int       `json:"score"`
 	Up         int       `json:"up"`
 	Down       int       `json:"down"`
-	MyVote     int       `json:"myVote"`
-	CreatedAt  time.Time `json:"createdAt"`
+	MyVote     int        `json:"myVote"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	EditedAt   *time.Time `json:"editedAt"`
 	// Set only in profile listings.
 	WordTerm string `json:"wordTerm,omitempty"`
 }
@@ -50,6 +51,10 @@ type Word struct {
 	Tops            []TopAlt     `json:"tops"`        // up to three leading alternatives
 	CardColor       string       `json:"cardColor"`   // share-card look picked by the owner
 	CardPattern     string       `json:"cardPattern"`
+	EditedAt        *time.Time   `json:"editedAt"`
+	// Filled only on the word page.
+	Followers int  `json:"followers"`
+	Following bool `json:"following"`
 }
 
 func author(username, name, avatar *string) *Author {
@@ -78,7 +83,7 @@ type ListOpts struct {
 }
 
 const wordSelect = `
-SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind, w.card_color, w.card_pattern,
+SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind, w.card_color, w.card_pattern, w.edited_at,
        u.username, u.display_name, u.avatar_url,
        (SELECT count(*) FROM suggestions s WHERE s.word_id = w.id) AS sugg_count,
        (SELECT count(*) FROM votes v JOIN suggestions s ON s.id = v.suggestion_id WHERE s.word_id = w.id) AS vote_count,
@@ -131,7 +136,7 @@ ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 		var un, dn, av, topText *string
 		var topScore *int
 		var tops []byte
-		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops); err != nil {
+		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.EditedAt, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops); err != nil {
 			return nil, err
 		}
 		json.Unmarshal(tops, &w.Tops)
@@ -151,7 +156,7 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 	var un, dn, av, topText *string
 	var topScore *int
 	var tops []byte
-	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops)
+	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.EditedAt, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -169,7 +174,7 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 
 func (s *Store) suggestions(ctx context.Context, where string, arg, viewerID int64) ([]Suggestion, error) {
 	rows, err := s.DB.Query(ctx, `
-SELECT s.id, s.word_id, w.term, s.text, s.note, s.is_official, s.created_at,
+SELECT s.id, s.word_id, w.term, s.text, s.note, s.is_official, s.created_at, s.edited_at,
        u.username, u.display_name, u.avatar_url,
        COALESCE(SUM(v.value), 0)::int,
        COUNT(v.*) FILTER (WHERE v.value = 1)::int,
@@ -181,7 +186,7 @@ LEFT JOIN users u ON u.id = s.created_by
 LEFT JOIN votes v ON v.suggestion_id = s.id
 WHERE `+where+`
 GROUP BY s.id, w.term, u.id
-ORDER BY 11 DESC, s.is_official DESC, s.created_at ASC
+ORDER BY 12 DESC, s.is_official DESC, s.created_at ASC
 LIMIT 200`, arg, viewerID)
 	if err != nil {
 		return nil, err
@@ -191,7 +196,7 @@ LIMIT 200`, arg, viewerID)
 	for rows.Next() {
 		var sg Suggestion
 		var un, dn, av *string
-		if err := rows.Scan(&sg.ID, &sg.WordID, &sg.WordTerm, &sg.Text, &sg.Note, &sg.IsOfficial, &sg.CreatedAt, &un, &dn, &av, &sg.Score, &sg.Up, &sg.Down, &sg.MyVote); err != nil {
+		if err := rows.Scan(&sg.ID, &sg.WordID, &sg.WordTerm, &sg.Text, &sg.Note, &sg.IsOfficial, &sg.CreatedAt, &sg.EditedAt, &un, &dn, &av, &sg.Score, &sg.Up, &sg.Down, &sg.MyVote); err != nil {
 			return nil, err
 		}
 		sg.Author = author(un, dn, av)
@@ -205,14 +210,15 @@ func (s *Store) SuggestionsByUser(ctx context.Context, userID, viewerID int64) (
 }
 
 // CreateWord opens a referendum, optionally with the author's first alternatives.
-func (s *Store) CreateWord(ctx context.Context, userID int64, term, context, kind string, alts []string) (int64, error) {
+func (s *Store) CreateWord(ctx context.Context, userID int64, term, context, kind, cardColor, cardPattern string, alts []string) (int64, error) {
 	tx, err := s.DB.Begin(ctx)
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback(ctx)
 	var id int64
-	err = tx.QueryRow(ctx, `INSERT INTO words (term, context, created_by, kind) VALUES ($1,$2,$3,$4) RETURNING id`, term, context, userID, kind).Scan(&id)
+	err = tx.QueryRow(ctx, `INSERT INTO words (term, context, created_by, kind, card_color, card_pattern) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+		term, context, userID, kind, cardColor, cardPattern).Scan(&id)
 	if isUnique(err) {
 		var existing int64
 		s.DB.QueryRow(ctx, `SELECT id FROM words WHERE lower(term)=lower($1)`, term).Scan(&existing)
@@ -225,6 +231,10 @@ func (s *Store) CreateWord(ctx context.Context, userID int64, term, context, kin
 		if _, err := tx.Exec(ctx, `INSERT INTO suggestions (word_id, text, created_by) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, id, a, userID); err != nil {
 			return 0, err
 		}
+	}
+	// The author follows their own word.
+	if _, err := tx.Exec(ctx, `INSERT INTO word_follows (user_id, word_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, userID, id); err != nil {
+		return 0, err
 	}
 	return id, tx.Commit(ctx)
 }
@@ -269,4 +279,61 @@ func (s *Store) Stats(ctx context.Context) (Stats, error) {
 	err := s.DB.QueryRow(ctx, `SELECT (SELECT count(*) FROM words WHERE hidden_at IS NULL), (SELECT count(*) FROM suggestions), (SELECT count(*) FROM votes), (SELECT count(*) FROM users)`).
 		Scan(&st.Words, &st.Suggestions, &st.Votes, &st.People)
 	return st, err
+}
+
+// OwnerEditWord lets the author change their word. The term and kind can only
+// change while nobody has voted; the sentence can change any time.
+func (s *Store) OwnerEditWord(ctx context.Context, id, userID int64, term, context, kind string) error {
+	var owner *int64
+	var votes int
+	var curTerm, curKind string
+	err := s.DB.QueryRow(ctx, `SELECT w.created_by, w.term, w.kind,
+		(SELECT count(*) FROM votes v JOIN suggestions sg ON sg.id=v.suggestion_id WHERE sg.word_id=w.id)::int
+		FROM words w WHERE w.id=$1 AND w.hidden_at IS NULL`, id).Scan(&owner, &curTerm, &curKind, &votes)
+	if err != nil {
+		return notFound(err)
+	}
+	if owner == nil || *owner != userID {
+		return ErrForbidden
+	}
+	if votes > 0 && (term != curTerm || kind != curKind) {
+		return ErrLocked
+	}
+	_, err = s.DB.Exec(ctx, `UPDATE words SET term=$2, context=$3, kind=$4, edited_at=now() WHERE id=$1`, id, term, context, kind)
+	if isUnique(err) {
+		return ErrDuplicate
+	}
+	return err
+}
+
+// OwnerEditSuggestion lets the author change their suggestion: the note any
+// time, the text only while it has no votes.
+func (s *Store) OwnerEditSuggestion(ctx context.Context, id, userID int64, text, note string) (wordID int64, err error) {
+	var owner *int64
+	var votes int
+	var curText string
+	err = s.DB.QueryRow(ctx, `SELECT s.word_id, s.created_by, s.text,
+		(SELECT count(*) FROM votes v WHERE v.suggestion_id=s.id)::int
+		FROM suggestions s JOIN words w ON w.id=s.word_id WHERE s.id=$1 AND w.hidden_at IS NULL`, id).Scan(&wordID, &owner, &curText, &votes)
+	if err != nil {
+		return 0, notFound(err)
+	}
+	if owner == nil || *owner != userID {
+		return 0, ErrForbidden
+	}
+	if votes > 0 && text != curText {
+		return 0, ErrLocked
+	}
+	_, err = s.DB.Exec(ctx, `UPDATE suggestions SET text=$2, note=$3, edited_at=now() WHERE id=$1`, id, text, note)
+	if isUnique(err) {
+		return 0, ErrDuplicate
+	}
+	return wordID, err
+}
+
+// VoteTotals: votes a person cast, and up-votes their suggestions received.
+func (s *Store) VoteTotals(ctx context.Context, userID int64) (given, received int, err error) {
+	err = s.DB.QueryRow(ctx, `SELECT (SELECT count(*) FROM votes WHERE user_id=$1)::int,
+		(SELECT count(*) FROM votes v JOIN suggestions sg ON sg.id=v.suggestion_id WHERE sg.created_by=$1 AND v.value=1)::int`, userID).Scan(&given, &received)
+	return
 }

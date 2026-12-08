@@ -47,6 +47,12 @@ func (s *Server) handleAdminResolveReport(w http.ResponseWriter, r *http.Request
 		err = s.st.ResolveReport(r.Context(), id, currentUser(r).ID, "dismissed", false)
 	case "hide":
 		err = s.st.ResolveReport(r.Context(), id, currentUser(r).ID, "resolved", true)
+	case "remove_suggestion":
+		if !currentUser(r).Can("suggestions.moderate") {
+			writeErr(w, 403, "برای پاک‌کردن پیشنهاد دسترسی نداری")
+			return
+		}
+		err = s.st.ResolveByDeletingSuggestion(r.Context(), id, currentUser(r).ID)
 	default:
 		writeErr(w, 400, "کار نامعتبر")
 		return

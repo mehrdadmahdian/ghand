@@ -1,0 +1,61 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api, NOTIFY_KINDS } from '../api'
+import { useAuth } from '../auth'
+
+export default function Settings() {
+  const { user } = useAuth()
+  const [data, setData] = useState(null)
+  const [msg, setMsg] = useState('')
+  useEffect(() => { if (user) api.notifyPrefs().then(setData) }, [user?.id])
+
+  if (user === undefined) return null
+  if (!user) return <div className="empty">برای تنظیمات <Link to="/login">وارد شو</Link>.</div>
+
+  async function toggle(kind, where) {
+    const prefs = { ...data.prefs, [kind]: { ...data.prefs[kind], [where]: !data.prefs[kind][where] } }
+    setData({ ...data, prefs })
+    setMsg('')
+    try {
+      setData(await api.setNotifyPrefs(prefs))
+      setMsg('ذخیره شد.')
+    } catch (e) {
+      setMsg(e.message)
+    }
+  }
+
+  return (
+    <div className="narrow-page">
+      <h1 className="page-title">تنظیمات</h1>
+      <section className="settings-block">
+        <h2 className="section-title">اعلان‌ها</h2>
+        <p className="muted">
+          از واژه‌هایی که دنبال می‌کنی باخبر می‌شوی. واژه‌هایی که خودت طرح کرده‌ای یا برایشان پیشنهاد داده‌ای خودبه‌خود دنبال می‌شوند.
+          ایمیل‌ها هر چند دقیقه یک‌جا فرستاده می‌شوند، نه یکی‌یکی.
+        </p>
+        {!data ? <div className="card skeleton" /> : (
+          <>
+            <table className="prefs">
+              <thead><tr><th>چه چیزی</th><th>در سایت</th><th>ایمیل</th></tr></thead>
+              <tbody>
+                {data.kinds.map((k) => (
+                  <tr key={k}>
+                    <td><strong>{NOTIFY_KINDS[k]?.label}</strong><span className="muted small">{NOTIFY_KINDS[k]?.hint}</span></td>
+                    <td><input type="checkbox" checked={data.prefs[k].site} onChange={() => toggle(k, 'site')} aria-label={`${NOTIFY_KINDS[k]?.label} در سایت`} /></td>
+                    <td><input type="checkbox" checked={data.prefs[k].email} onChange={() => toggle(k, 'email')} aria-label={`${NOTIFY_KINDS[k]?.label} با ایمیل`} disabled={!data.emailVerified} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!data.emailVerified && <p className="muted small">ایمیل حسابت تأیید نشده، پس اعلان ایمیلی برایت فرستاده نمی‌شود. با ورود از راه گوگل، ایمیل تأیید می‌شود.</p>}
+            {msg && <p className="small">{msg}</p>}
+          </>
+        )}
+      </section>
+      <section className="settings-block">
+        <h2 className="section-title">نمایه</h2>
+        <p className="muted">نام و معرفی‌ات را از <Link to={`/u/${user.username}`}>صفحه‌ی خودت</Link> عوض کن.</p>
+      </section>
+    </div>
+  )
+}

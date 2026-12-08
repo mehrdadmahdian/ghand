@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -108,10 +109,13 @@ func (s *Server) handleGetWord(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
+	word.Followers, word.Following, _ = s.st.FollowInfo(r.Context(), id, viewerID(r))
 	writeJSON(w, 200, word)
 }
 
 type createWordReq struct {
+	CardColor   string   `json:"cardColor"`
+	CardPattern string   `json:"cardPattern"`
 	Term        string   `json:"term"`
 	Kind        string   `json:"kind"`
 	Context     string   `json:"context"`
@@ -156,7 +160,11 @@ func (s *Server) handleCreateWord(w http.ResponseWriter, r *http.Request) {
 		}
 		alts = append(alts, a)
 	}
-	id, err := s.st.CreateWord(r.Context(), currentUser(r).ID, term, ctxText, req.Kind, alts)
+	if !cardColors[req.CardColor] || !cardPatterns[req.CardPattern] {
+		writeErr(w, 400, "این طرح در فهرست نیست")
+		return
+	}
+	id, err := s.st.CreateWord(r.Context(), currentUser(r).ID, term, ctxText, req.Kind, req.CardColor, req.CardPattern, alts)
 	if errors.Is(err, store.ErrDuplicate) {
 		writeJSON(w, 409, map[string]any{"error": "این واژه قبلاً به رأی گذاشته شده", "id": id})
 		return
@@ -201,6 +209,9 @@ func (s *Server) handleCreateSuggestion(w http.ResponseWriter, r *http.Request) 
 	case err != nil:
 		s.internal(w, err)
 	default:
+		if err := s.st.OnNewSuggestion(r.Context(), wordID, id, currentUser(r).ID, text); err != nil {
+			slog.Error("notify new suggestion", "err", err)
+		}
 		writeJSON(w, 201, map[string]int64{"id": id})
 	}
 }
@@ -232,6 +243,9 @@ func (s *Server) handleVote(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
+	if err := s.st.OnVote(r.Context(), id, currentUser(r).ID, req.Value); err != nil {
+		slog.Error("notify vote", "err", err)
+	}
 	w.WriteHeader(204)
 }
 
@@ -255,7 +269,13 @@ func (s *Server) handleProfile(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"user": u, "words": words, "suggestions": suggs})
+	given, received, err := s.st.VoteTotals(r.Context(), u.ID)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"user": u, "words": words, "suggestions": suggs,
+		"votesGiven": given, "votesReceived": received})
 }
 
 type updateMeReq struct {

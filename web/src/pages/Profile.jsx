@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, faNum, timeAgo } from '../api'
 import { useAuth } from '../auth'
-import { Avatar, SubscribeBox, Vote, WordCard } from '../components/ui'
+import { Avatar, SubscribeBox, VoteButton, WordRow } from '../components/ui'
 
 export default function Profile() {
   const { username } = useParams()
@@ -22,9 +22,8 @@ export default function Profile() {
   if (error) return <div className="empty">{error}</div>
   if (!data) return <div className="card skeleton tall" />
 
-  const { user, words, suggestions } = data
+  const { user, words, suggestions, votesGiven = 0, votesReceived = 0 } = data
   const isMe = me && me.id === user.id
-  const score = suggestions.reduce((n, s) => n + s.score, 0)
 
   async function save(e) {
     e.preventDefault()
@@ -40,14 +39,14 @@ export default function Profile() {
   }
 
   return (
-    <div className="profile">
-      <section className="card profile-card">
-        <Avatar user={user} size={84} />
-        <div className="profile-info">
+    <div className="pf">
+      <section className="pf-head">
+        <Avatar user={user} size={88} />
+        <div className="pf-info">
           {editing ? (
             <form onSubmit={save} className="form">
-              <input className="input" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} maxLength={40} required />
-              <textarea className="input" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="معرفی کوتاه" maxLength={160} rows={2} />
+              <input className="input" value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} maxLength={40} required aria-label="نام" />
+              <textarea className="input" value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="معرفی کوتاه" maxLength={160} rows={2} aria-label="معرفی" />
               {formErr && <p className="form-error">{formErr}</p>}
               <div className="row">
                 <button className="btn btn-primary btn-sm">ذخیره</button>
@@ -56,53 +55,54 @@ export default function Profile() {
             </form>
           ) : (
             <>
-              <h1 className="profile-name">{user.displayName}</h1>
-              <p className="handle" dir="ltr">@{user.username}</p>
-              {user.bio && <p className="bio">{user.bio}</p>}
-              <p className="muted small">عضو از {timeAgo(user.createdAt)}</p>
+              <h1 className="pf-name">{user.displayName}</h1>
+              <p className="pf-handle" dir="ltr">@{user.username}</p>
+              {user.bio && <p className="pf-bio">{user.bio}</p>}
+              <p className="muted small">عضو از {new Date(user.createdAt).toLocaleDateString('fa-IR', { year: 'numeric', month: 'long' })}</p>
               {isMe && (
-                <button className="btn btn-ghost btn-sm" onClick={() => { setForm({ displayName: user.displayName, bio: user.bio }); setEditing(true) }}>
-                  ویرایش
-                </button>
+                <div className="pf-me">
+                  <button className="btn btn-ghost btn-sm" onClick={() => { setForm({ displayName: user.displayName, bio: user.bio }); setEditing(true) }}>ویرایش نمایه</button>
+                  <Link to="/settings" className="btn btn-ghost btn-sm">تنظیمات</Link>
+                </div>
               )}
             </>
           )}
         </div>
-        <dl className="stats compact">
-          <div><dt>واژه</dt><dd>{faNum(words.length)}</dd></div>
-          <div><dt>پیشنهاد</dt><dd>{faNum(suggestions.length)}</dd></div>
-          <div><dt>امتیاز</dt><dd>{faNum(score)}</dd></div>
-        </dl>
       </section>
 
-      {isMe && <div className="profile-sub"><SubscribeBox compact /></div>}
+      <dl className="pf-stats">
+        <div><dt>واژه‌ی طرح‌شده</dt><dd>{faNum(words.length)}</dd></div>
+        <div><dt>پیشنهاد</dt><dd>{faNum(suggestions.length)}</dd></div>
+        <div><dt>رأی گرفته</dt><dd>{faNum(votesReceived)}</dd></div>
+        <div><dt>رأی داده</dt><dd>{faNum(votesGiven)}</dd></div>
+      </dl>
 
       <div className="tabs">
-        <button className={tab === 'suggestions' ? 'on' : ''} onClick={() => setTab('suggestions')}>پیشنهادها</button>
-        <button className={tab === 'words' ? 'on' : ''} onClick={() => setTab('words')}>واژه‌ها</button>
+        <button className={tab === 'suggestions' ? 'on' : ''} onClick={() => setTab('suggestions')}>پیشنهادها <span className="count">{faNum(suggestions.length)}</span></button>
+        <button className={tab === 'words' ? 'on' : ''} onClick={() => setTab('words')}>واژه‌ها <span className="count">{faNum(words.length)}</span></button>
       </div>
 
       {tab === 'words' ? (
         words.length ? (
-          <div className="grid">{words.map((w) => <WordCard key={w.id} word={w} />)}</div>
+          <div className="wtable">{words.map((w) => <WordRow key={w.id} word={w} />)}</div>
         ) : <div className="empty">هنوز واژه‌ای طرح نکرده.</div>
       ) : suggestions.length ? (
-        <ol className="sugg-list">
+        <ol className="pf-list">
           {suggestions.map((s) => (
-            <li key={s.id} className="card sugg">
-              <Vote suggestion={s} onChange={(n) => setData((d) => ({ ...d, suggestions: d.suggestions.map((x) => (x.id === n.id ? n : x)) }))} />
-              <div className="sugg-body">
-                <div className="sugg-head">
-                  <span className="sugg-text">{s.text}</span>
-                  <span className="muted">به‌جای</span>
-                  <Link to={`/w/${s.wordId}`} className="term-link">{s.wordTerm}</Link>
-                </div>
-                {s.note && <p className="sugg-note">{s.note}</p>}
+            <li key={s.id}>
+              <div className="pf-sugg">
+                <span className="pf-sugg-text">{s.text}</span>
+                <span className="muted">به‌جای</span>
+                <Link to={`/w/${s.wordId}`} className="pf-term">{s.wordTerm}</Link>
               </div>
+              <VoteButton suggestion={s} onChange={(n) => setData((d) => ({ ...d, suggestions: d.suggestions.map((x) => (x.id === n.id ? n : x)) }))} />
+              {s.note && <p className="pf-note">{s.note}</p>}
             </li>
           ))}
         </ol>
       ) : <div className="empty">هنوز پیشنهادی نداده.</div>}
+
+      {isMe && <div className="profile-sub"><SubscribeBox compact /></div>}
     </div>
   )
 }
