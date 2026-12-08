@@ -367,7 +367,8 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleNoNeed sets or clears «نیازی به جایگزین نیست» on a word.
+// handleNoNeed adds or takes back the viewer's vote for the standing option
+// «نیازی به جایگزین نیست». Body: {"value": true|false}.
 func (s *Server) handleNoNeed(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	if !ok {
@@ -380,26 +381,10 @@ func (s *Server) handleNoNeed(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	me := currentUser(r)
-	staff := me.Can("words.moderate")
-	err := s.st.SetNoNeed(r.Context(), id, me.ID, staff, req.Value)
-	switch {
-	case errors.Is(err, store.ErrForbidden):
-		writeErr(w, 403, "فقط کسی که واژه را گذاشته یا گرداننده‌ها می‌توانند این را عوض کنند")
-		return
-	case errors.Is(err, store.ErrLocked):
-		writeErr(w, 409, "به پیشنهادهای این واژه رأی داده شده؛ دیگر فقط گرداننده‌ها می‌توانند این را عوض کنند")
-		return
-	case err != nil:
+	votes, leads, err := s.st.VoteNoNeed(r.Context(), id, currentUser(r).ID, req.Value)
+	if err != nil {
 		s.done(w, err)
 		return
 	}
-	if staff {
-		detail := "off"
-		if req.Value {
-			detail = "on"
-		}
-		s.audit(r, "word.no_need", "word", id, detail)
-	}
-	writeJSON(w, 200, map[string]any{"ok": true, "noNeed": req.Value})
+	writeJSON(w, 200, map[string]any{"up": votes, "myVote": req.Value, "noNeed": leads})
 }

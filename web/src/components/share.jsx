@@ -493,18 +493,36 @@ export async function renderCard(canvas, { word, format, color, pattern, photo, 
 
   // The leading alternative, highlighted like a marker stroke.
   if (top && !word.noNeed) {
-    const size = fitFont(ctx, top.text, 800, wide ? 92 : 104, contentW)
-    const tw = ctx.measureText(top.text).width
-    ctx.fillStyle = bg.tile ? ink(0.35) : dark ? red(0.95) : red(0.22)
-    roundRect(ctx, right - tw - 20, y - size * 0.34, tw + 40, size * 0.34, 6)
-    ctx.fill()
-    ctx.fillStyle = fg
-    ctx.fillText(top.text, right, y)
-    y -= size * 1.05
+    // A phrase that would get too small on one line goes on two.
+    const maxSize = wide ? 92 : 104
+    let lines = [top.text]
+    let size = fitFont(ctx, top.text, 800, maxSize, contentW)
+    const words = top.text.split(' ')
+    if (size < maxSize * 0.6 && words.length > 1) {
+      let best = 1, diff = Infinity
+      for (let k = 1; k < words.length; k++) {
+        const d = Math.abs(words.slice(0, k).join(' ').length - words.slice(k).join(' ').length)
+        if (d < diff) { diff = d; best = k }
+      }
+      lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')]
+      const longer = lines[0].length >= lines[1].length ? lines[0] : lines[1]
+      size = fitFont(ctx, longer, 800, maxSize, contentW)
+    }
+    for (let li = lines.length - 1; li >= 0; li--) {
+      ctx.font = `800 ${size}px ${FONT}`
+      const tw = ctx.measureText(lines[li]).width
+      ctx.fillStyle = bg.tile ? ink(0.35) : dark ? red(0.95) : red(0.22)
+      roundRect(ctx, right - tw - 20, y - size * 0.34, tw + 40, size * 0.34, 6)
+      ctx.fill()
+      ctx.fillStyle = fg
+      ctx.fillText(lines[li], right, y)
+      y -= size * 1.15
+    }
+    y += size * 0.1
     ctx.font = `600 ${wide ? 34 : 40}px ${FONT}`
     ctx.fillStyle = soft(0.85)
     ctx.fillText(top.score > 0 ? 'بگوییم (پیشنهاد پیشتاز):' : 'بگوییم:', right, y)
-    y -= wide ? 70 : 90
+    y -= wide ? 90 : 115
   }
 
   // The loanword: the biggest thing on the card, so it's clear what the card

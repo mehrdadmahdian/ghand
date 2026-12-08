@@ -64,7 +64,7 @@ export default function NewWord() {
           <span>پیشنهاد تو (اختیاری)</span>
           <div className="alts">
             {alts.map((a, i) => (
-              <input key={i} className="input" value={a} maxLength={60} placeholder={['دیدگاه', 'نظر', 'یادداشت'][i]}
+              <input key={i} className="input" value={a} maxLength={60} placeholder={['دیدگاه', 'نظر', 'نظر خود را نوشتن'][i]}
                 onChange={(e) => setAlts((xs) => xs.map((x, j) => (j === i ? e.target.value : x)))} />
             ))}
           </div>

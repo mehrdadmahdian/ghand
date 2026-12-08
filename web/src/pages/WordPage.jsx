@@ -117,7 +117,13 @@ export default function WordPage() {
   const ownWord = isAuthor(word.author)
   const totalVotes = suggestions.reduce((n, s) => n + s.up + s.down, 0)
   const wordLocked = !modWords && totalVotes > 0
-  const positive = suggestions.reduce((n, s) => n + s.up, 0)
+  // «نیازی به جایگزین نیست» is a standing option on every word, voted like a
+  // suggestion and ranked with them.
+  const nnVotes = word.noNeedVotes || 0
+  const positive = suggestions.reduce((n, s) => n + s.up, 0) + nnVotes
+  const nnAt = suggestions.findIndex((s) => s.up < nnVotes)
+  const rows = [...suggestions]
+  rows.splice(nnAt === -1 ? rows.length : nnAt, 0, { nn: true, id: 'nn', up: nnVotes })
   const share = (s) => (positive ? Math.round((s.up / positive) * 100) : 0)
   const modTalk = can(user, 'talk.moderate')
   // The suggestion's own example sentence, written by a person (a swap into the
@@ -147,15 +153,6 @@ export default function WordPage() {
       setFormErr(err.message)
     } finally {
       setSending(false)
-    }
-  }
-
-  async function toggleNoNeed() {
-    try {
-      const r = await api.setNoNeed(word.id, !word.noNeed)
-      setWord((w) => ({ ...w, noNeed: r.noNeed }))
-    } catch (err) {
-      window.alert(err.message)
     }
   }
 
@@ -295,9 +292,6 @@ export default function WordPage() {
                 {(ownWord || modWords) && !editWord && (
                   <button onClick={() => setEditWord({ term: word.term, kind: word.kind, context: word.context || '' })}>ویرایش واژه</button>
                 )}
-                {(modWords || (ownWord && totalVotes === 0)) && (
-                  <button onClick={toggleNoNeed}>{word.noNeed ? 'جایگزین لازم دارد' : 'نیازی به جایگزین نیست'}</button>
-                )}
                 {!ownWord && <button onClick={() => setReporting({})}>گزارش واژه</button>}
                 {modWords && <button onClick={toggleHidden}>{word.hidden ? 'نمایش دوباره' : 'پنهان کن'}</button>}
               </More>
@@ -310,7 +304,24 @@ export default function WordPage() {
         <h2 className="wp-h">{coin ? 'واژه‌های ساخته‌شده' : 'پیشنهادها'}</h2>
         {suggestions.length === 0 && <div className="empty">{word.noNeed ? 'این واژه جایگزین لازم ندارد.' : 'هنوز پیشنهادی ثبت نشده.'}</div>}
         <ol className="wp-list">
-          {suggestions.map((s, i) => (
+          {rows.map((s, i) => s.nn ? (
+            <li key="nn" className={`wp-item wp-nn ${i === 0 && nnVotes > 0 ? 'is-lead' : ''}`}>
+              <span className="wp-rank">{faNum(i + 1)}</span>
+              <div className="wp-body">
+                <div className="wp-line">
+                  <span className="wp-text">نیازی به جایگزین نیست</span>
+                  <UpButton item={{ up: nnVotes, myVote: word.noNeedMine }} label="رأی به نیازی به جایگزین نیست"
+                    vote={(on) => api.setNoNeed(word.id, on)}
+                    onChange={(r) => setWord((w) => ({ ...w, noNeedVotes: r.up, noNeedMine: r.myVote, noNeed: r.noNeed }))} />
+                </div>
+                <p className="wp-example">«{word.term}» خودش جاافتاده است و همین بس است.</p>
+                <div className="wp-foot">
+                  <div className="wp-bar"><span style={{ width: `${share(s)}%` }} /></div>
+                  {positive > 0 && <span className="wp-pct">٪{faNum(share(s))}</span>}
+                </div>
+              </div>
+            </li>
+          ) : (
             <li key={s.id} className={`wp-item ${i === 0 && s.up > 0 ? 'is-lead' : ''}`}>
               <span className="wp-rank">{faNum(i + 1)}</span>
               <div className="wp-body">
@@ -362,7 +373,7 @@ export default function WordPage() {
           {user ? (
             <form onSubmit={submit} className="wp-form">
               <div className="wp-form-row">
-                <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={coin ? 'واژه‌ی تازه' : 'نمونه: بازخورد'} maxLength={60} required />
+                <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={coin ? 'واژه یا عبارت تازه' : 'یک واژه یا یک عبارت'} maxLength={60} required />
                 <button className="btn btn-primary" disabled={sending || !text.trim()}>{sending ? '…' : 'ثبت'}</button>
               </div>
               <input className="input" value={ex} onChange={(e) => setEx(e.target.value)} placeholder={sentence ? 'همان جمله با پیشنهاد تو، به فارسی روان (اختیاری)' : 'یک جمله با پیشنهاد تو (اختیاری)'} maxLength={300} />
