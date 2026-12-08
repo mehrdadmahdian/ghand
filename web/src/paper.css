@@ -1,33 +1,33 @@
 /* ─────────────────────────────────────────────────────────────
    Paper: quiet editorial look. Warm paper ground, black ink, big
    type, thin rules, one accent colour, almost no decoration.
-   Accent: Shiraz turquoise tile.
+   Ink on newsprint, one muted print-red accent.
    ───────────────────────────────────────────────────────────── */
 :root {
-  --paper: #eeebe4;
-  --paper-2: #e6e2d9;
-  --ink: #141414;
-  --ink-2: #3d3a36;
-  --muted: #7d786f;
-  --rule: rgba(20, 20, 20, 0.14);
-  --rule-strong: #141414;
+  --paper: #f2ede3;
+  --paper-2: #e9e3d6;
+  --ink: #1c1a16;
+  --ink-2: #45403a;
+  --muted: #857d70;
+  --rule: rgba(28, 26, 22, 0.15);
+  --rule-strong: #1c1a16;
 
-  --accent: #0e7c78;       /* turquoise tile */
+  --accent: #b8432a;       /* print red */
   --accent-ink: #ffffff;
-  --accent-soft: rgba(14, 124, 120, 0.12);
+  --accent-soft: rgba(184, 67, 42, 0.11);
 
   --bg: var(--paper);
   --bg-2: var(--paper-2);
   --surface: transparent;
-  --surface-solid: #f6f4ef;
+  --surface-solid: #f8f5ee;
   --line: var(--rule);
-  --line-2: rgba(20, 20, 20, 0.22);
+  --line-2: rgba(28, 26, 22, 0.24);
   --saffron: var(--accent);
   --saffron-deep: var(--accent);
   --turquoise: var(--accent);
   --up: var(--accent);
-  --down: #b3261e;
-  --pomegranate: #b3261e;
+  --down: var(--ink-2);
+  --pomegranate: var(--accent);
   --indigo: var(--ink);
   --sugar-top: #ffffff;
   --sugar-left: color-mix(in srgb, var(--accent) 55%, white);
@@ -40,16 +40,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #161514;
-    --paper-2: #1f1e1c;
-    --ink: #efebe3;
-    --ink-2: #c9c4ba;
-    --muted: #8d877c;
-    --rule: rgba(239, 235, 227, 0.14);
-    --rule-strong: #efebe3;
-    --surface-solid: #1c1b19;
-    --line-2: rgba(239, 235, 227, 0.24);
-    --accent: #3cb8b2;
+    --paper: #171512;
+    --paper-2: #201d19;
+    --ink: #ece6da;
+    --ink-2: #c8c0b2;
+    --muted: #8f877a;
+    --rule: rgba(236, 230, 218, 0.14);
+    --rule-strong: #ece6da;
+    --surface-solid: #1d1a16;
+    --line-2: rgba(236, 230, 218, 0.24);
+    --accent: #e0805f;
+    --accent-soft: rgba(224, 128, 95, 0.14);
   }
 }
 
@@ -113,10 +114,10 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
 .tabs button { border-radius: 0; padding: 4px 0; border-bottom: 2px solid transparent; }
 .tabs button.on { background: none; color: var(--ink); border-bottom-color: var(--accent); }
 
-/* Logo: a turquoise tile with «ق» next to the name */
+/* Logo: an ink block with «ق» next to the name */
 .logo { display: inline-flex; align-items: center; gap: 10px; transition: none; }
 .brand:hover .logo { transform: none; }
-.logo-mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: var(--accent); color: #fff; font-weight: 900; font-size: 1.15rem; line-height: 1; padding-top: 2px; }
+.logo-mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: var(--ink); color: var(--paper); font-weight: 900; font-size: 1.15rem; line-height: 1; padding-top: 2px; }
 .logo-word { font-weight: 900; font-size: 1.2rem; letter-spacing: 0; color: var(--ink); }
 
 /* Home intro: type only */
