@@ -112,3 +112,34 @@
    stay round. Keep this block last so it wins over older per-component radii. */
 *, *::before, *::after { border-radius: 0 !important; }
 .avatar, .avatar-btn, .avatar img, .avatar-btn img, .dot, .bell-n, .lib-focus-dot { border-radius: 50% !important; }
+
+/* Tiles: the loanword leads, its best suggestion answers it underneath. */
+.tile-top { align-items: center; }
+.tile .tile-term { color: var(--ink); font-weight: 900; font-size: 1.5rem; line-height: 1.3; word-break: break-word; }
+.tile-wide .tile-term { font-size: 1.9rem; }
+.tile.tile-xl .tile-term { color: inherit; font-size: clamp(2.3rem, 3.8vw, 3.2rem); }
+[data-theme] .tile-xl .tile-term { color: inherit; }
+.tile .tile-alt { font-size: 1.05rem; font-weight: 800; color: var(--ink-2); }
+.tile .tile-alt i { font-style: normal; margin-inline-end: 6px; opacity: .55; font-weight: 400; }
+.tile-wide .tile-alt { font-size: 1.25rem; }
+.tile.tile-xl .tile-alt { font-size: 1.6rem; color: inherit; }
+@media (max-width: 760px) {
+  .tile .tile-term { font-size: 1.2rem; }
+  .tile-wide .tile-term { font-size: 1.45rem; }
+  .tile.tile-xl .tile-term { font-size: 2rem; }
+  .tile .tile-alt { font-size: .95rem; }
+  .tile.tile-xl .tile-alt { font-size: 1.25rem; }
+}
+
+/* Status filters and «نیازی به جایگزین نیست» */
+.hm-filters { border-inline-start: 1px solid var(--line); padding-inline-start: 8px; }
+.hm-filters .hm-count { margin-inline-start: 6px; font-weight: 500; opacity: .7; font-size: .8rem; }
+.tile .tile-noneed { font-size: .95rem; font-weight: 700; color: var(--ink-2); border: 1px solid currentColor; padding: 2px 8px; }
+.tile-xl .tile-noneed { color: inherit; }
+.wrow-noneed { color: var(--ink-2); font-size: .9rem; }
+.noneed-chip { border: 1px solid var(--ink-2); color: var(--ink-2); background: transparent; }
+@media (max-width: 760px) {
+  .hm-tools { flex-wrap: wrap; row-gap: 8px; width: 100%; }
+  .hm-filters { order: 3; width: 100%; border: 0; padding: 0; }
+  .hm-kinds button { white-space: nowrap; }
+}

@@ -109,16 +109,18 @@ export function WordTile({ word, size = 'n', hot, fresh }) {
         </span>
       </div>
       <div className="tile-main">
-        {lead ? (
+        {word.noNeed ? (
+          <span className="tile-noneed">نیازی به جایگزین نیست</span>
+        ) : lead ? (
           <>
-            <span className="tile-alt">{lead.text}</span>
+            <span className="tile-alt"><i aria-hidden>←</i>{lead.text}</span>
             {positive > 0 && size !== 'n' && <span className="tile-pct">٪{faNum(pct(lead))}</span>}
           </>
         ) : (
           <span className="tile-none">منتظر اولین پیشنهاد</span>
         )}
       </div>
-      {rest.length > 0 && (
+      {rest.length > 0 && !word.noNeed && (
         <ul className="tile-rest">
           {rest.map((t) => (
             <li key={t.text}>
@@ -143,7 +145,7 @@ export function WordRow({ word }) {
   return (
     <Link to={`/w/${word.id}`} className="wrow">
       <span className="wrow-term">{word.term}</span>
-      <span className="wrow-alt">{word.top ? word.top.text : <span className="wrow-none">هنوز پیشنهادی نیست</span>}</span>
+      <span className="wrow-alt">{word.noNeed ? <span className="wrow-noneed">نیازی به جایگزین نیست</span> : word.top ? word.top.text : <span className="wrow-none">هنوز پیشنهادی نیست</span>}</span>
       <span className="wrow-meta">
         <span>{faNum(word.suggestionCount)} پیشنهاد</span>
         <span>{faNum(word.voteCount)} رأی</span>

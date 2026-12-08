@@ -45,8 +45,9 @@ export const api = {
   stats: () => request('GET', '/stats'),
   site: () => request('GET', '/site'),
   setTheme: (theme) => request('PUT', '/me/theme', { theme }),
-  words: ({ sort = 'top', q = '', offset = 0, kind = '' } = {}) =>
-    request('GET', `/words?sort=${sort}&kind=${kind}&q=${encodeURIComponent(q)}&offset=${offset}`),
+  words: ({ sort = 'top', q = '', offset = 0, kind = '', filter = '' } = {}) =>
+    request('GET', `/words?sort=${sort}&kind=${kind}&filter=${filter}&q=${encodeURIComponent(q)}&offset=${offset}`),
+  setNoNeed: (id, value) => request('PUT', `/words/${id}/no-need`, { value }),
   word: (id) => request('GET', `/words/${id}`),
   createWord: (b) => request('POST', '/words', b),
   suggest: (id, b) => request('POST', `/words/${id}/suggestions`, b),

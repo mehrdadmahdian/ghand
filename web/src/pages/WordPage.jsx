@@ -150,6 +150,15 @@ export default function WordPage() {
     }
   }
 
+  async function toggleNoNeed() {
+    try {
+      const r = await api.setNoNeed(word.id, !word.noNeed)
+      setWord((w) => ({ ...w, noNeed: r.noNeed }))
+    } catch (err) {
+      window.alert(err.message)
+    }
+  }
+
   async function toggleHidden() {
     await api.admin.hideWord(word.id, !word.hidden)
     load()
@@ -225,8 +234,9 @@ export default function WordPage() {
     <div className="wp">
       <aside className="wp-side">
         <div className="wp-side-in">
-          {(coin || word.hidden) && (
+          {(coin || word.hidden || word.noNeed) && (
             <p className="wp-kind">
+              {word.noNeed && <span className="chip noneed-chip">نیازی به جایگزین نیست</span>}
               {coin && <span className="chip kind-chip" title={KINDS.coin.hint}>✦ {KINDS.coin.label}</span>}
               {word.hidden && <span className="chip chip-hidden">پنهان از همه</span>}
             </p>
@@ -285,6 +295,9 @@ export default function WordPage() {
                 {(ownWord || modWords) && !editWord && (
                   <button onClick={() => setEditWord({ term: word.term, kind: word.kind, context: word.context || '' })}>ویرایش واژه</button>
                 )}
+                {(modWords || (ownWord && totalVotes === 0)) && (
+                  <button onClick={toggleNoNeed}>{word.noNeed ? 'جایگزین لازم دارد' : 'نیازی به جایگزین نیست'}</button>
+                )}
                 {!ownWord && <button onClick={() => setReporting({})}>گزارش واژه</button>}
                 {modWords && <button onClick={toggleHidden}>{word.hidden ? 'نمایش دوباره' : 'پنهان کن'}</button>}
               </More>
@@ -295,7 +308,7 @@ export default function WordPage() {
 
       <section className="wp-main">
         <h2 className="wp-h">{coin ? 'واژه‌های ساخته‌شده' : 'پیشنهادها'}</h2>
-        {suggestions.length === 0 && <div className="empty">هنوز پیشنهادی ثبت نشده.</div>}
+        {suggestions.length === 0 && <div className="empty">{word.noNeed ? 'این واژه جایگزین لازم ندارد.' : 'هنوز پیشنهادی ثبت نشده.'}</div>}
         <ol className="wp-list">
           {suggestions.map((s, i) => (
             <li key={s.id} className={`wp-item ${i === 0 && s.up > 0 ? 'is-lead' : ''}`}>

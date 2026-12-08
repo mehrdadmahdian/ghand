@@ -86,12 +86,22 @@ func (s *Server) handleListWords(w http.ResponseWriter, r *http.Request) {
 	if kind != "find" && kind != "coin" {
 		kind = ""
 	}
-	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: sort, Query: query, Limit: limit, Offset: offset, Kind: kind})
+	filter := q.Get("filter")
+	if filter != "empty" && filter != "noneed" {
+		filter = ""
+	}
+	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: sort, Query: query, Limit: limit, Offset: offset, Kind: kind, Filter: filter})
 	if err != nil {
 		s.internal(w, err)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"words": words})
+	out := map[string]any{"words": words}
+	if offset == 0 {
+		if c, err := s.st.FilterCounts(r.Context()); err == nil {
+			out["counts"] = c
+		}
+	}
+	writeJSON(w, 200, out)
 }
 
 func (s *Server) handleGetWord(w http.ResponseWriter, r *http.Request) {
@@ -355,4 +365,41 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.WriteHeader(204)
 	}
+}
+
+// handleNoNeed sets or clears «نیازی به جایگزین نیست» on a word.
+func (s *Server) handleNoNeed(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	var req struct {
+		Value bool `json:"value"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	me := currentUser(r)
+	staff := me.Can("words.moderate")
+	err := s.st.SetNoNeed(r.Context(), id, me.ID, staff, req.Value)
+	switch {
+	case errors.Is(err, store.ErrForbidden):
+		writeErr(w, 403, "فقط کسی که واژه را گذاشته یا گرداننده‌ها می‌توانند این را عوض کنند")
+		return
+	case errors.Is(err, store.ErrLocked):
+		writeErr(w, 409, "به پیشنهادهای این واژه رأی داده شده؛ دیگر فقط گرداننده‌ها می‌توانند این را عوض کنند")
+		return
+	case err != nil:
+		s.done(w, err)
+		return
+	}
+	if staff {
+		detail := "off"
+		if req.Value {
+			detail = "on"
+		}
+		s.audit(r, "word.no_need", "word", id, detail)
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "noNeed": req.Value})
 }
