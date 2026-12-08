@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, faNum } from '../api'
+import { api } from '../api'
 import { SubscribeBox, WordRow, WordTile } from '../components/ui'
 
 const sorts = [
@@ -47,13 +47,8 @@ export default function Home() {
   const [kind, setKind] = useState('')
   const [q, setQ] = useState('')
   const [words, setWords] = useState(null)
-  const [stats, setStats] = useState(null)
   const [more, setMore] = useState(false)
   const timer = useRef()
-
-  useEffect(() => {
-    api.stats().then(setStats).catch(() => {})
-  }, [])
 
   useEffect(() => {
     clearTimeout(timer.current)
@@ -93,18 +88,11 @@ export default function Home() {
       <section className="hm-head">
         <h1>معادل فارسی واژه‌های فرنگی</h1>
         <p className="hm-lead">واژه‌ای را طرح کن، معادل پیشنهاد بده و به بهترین پیشنهاد رأی بده.</p>
-        <div className="hm-search-row">
-          <label className="hm-search">
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path d="M10.5 4a6.5 6.5 0 015.2 10.4l4 4-1.4 1.4-4-4A6.5 6.5 0 1110.5 4zm0 2a4.5 4.5 0 100 9 4.5 4.5 0 000-9z" fill="currentColor" /></svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجوی واژه، مثلاً «فیدبک»" aria-label="جست‌وجو" />
-          </label>
-          <Link to="/new" className="btn btn-primary hm-new">طرح واژه</Link>
-        </div>
-        {stats && (
-          <p className="hm-stats">
-            {faNum(stats.words)} واژه · {faNum(stats.suggestions)} پیشنهاد · {faNum(stats.votes)} رأی · {faNum(stats.people)} عضو
-          </p>
-        )}
+        {/* Results update as you type; Enter just jumps to them. */}
+        <form className="hm-search" role="search" onSubmit={(e) => { e.preventDefault(); e.currentTarget.querySelector('input').blur(); document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth' }) }}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path d="M10.5 4a6.5 6.5 0 015.2 10.4l4 4-1.4 1.4-4-4A6.5 6.5 0 1110.5 4zm0 2a4.5 4.5 0 100 9 4.5 4.5 0 000-9z" fill="currentColor" /></svg>
+          <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجوی واژه یا معادل" aria-label="جست‌وجو" />
+        </form>
       </section>
 
       <section id="feed" className="hm-feed">

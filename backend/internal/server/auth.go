@@ -63,8 +63,11 @@ func (s *Server) clearCookie(w http.ResponseWriter, name, path string) {
 
 type meUser struct {
 	*store.User
-	Email   string `json:"email"`
-	IsAdmin bool   `json:"isAdmin,omitempty"`
+	Email        string   `json:"email"`
+	IsAdmin      bool     `json:"isAdmin,omitempty"`      // can open the admin panel
+	IsSuperAdmin bool     `json:"isSuperAdmin,omitempty"` // made from the CLI; can do everything
+	RoleName     string   `json:"roleName,omitempty"`
+	Permissions  []string `json:"permissions,omitempty"`
 }
 
 type meResponse struct {
@@ -75,7 +78,11 @@ func me(u *store.User) meResponse {
 	if u == nil {
 		return meResponse{}
 	}
-	return meResponse{User: &meUser{User: u, Email: u.Email, IsAdmin: u.IsAdmin()}}
+	m := &meUser{User: u, Email: u.Email, IsAdmin: u.IsStaff(), IsSuperAdmin: u.IsAdmin(), RoleName: u.RoleName, Permissions: u.Permissions}
+	if u.IsAdmin() {
+		m.Permissions = store.Permissions
+	}
+	return meResponse{User: m}
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {

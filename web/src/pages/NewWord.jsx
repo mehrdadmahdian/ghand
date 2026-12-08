@@ -47,7 +47,7 @@ export default function NewWord() {
       <form onSubmit={submit} className="form">
         <label className="field">
           <span>واژه</span>
-          <input className="input input-xl" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="مثلاً: کامنت" maxLength={60} required autoFocus />
+          <input className="input input-xl" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="نمونه: کامنت" maxLength={60} required autoFocus />
         </label>
 
         <div className="field">

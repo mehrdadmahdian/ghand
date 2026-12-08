@@ -1,28 +1,41 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { faNum } from '../api'
+import { api, can, faNum } from '../api'
+import { useAuth } from '../auth'
 
 // Shareable image cards, drawn on a <canvas> in the browser so Persian text is
 // shaped correctly with the same Vazirmatn font as the site.
 
-// Card backgrounds: flat colours and a few quiet geometric patterns, all drawn
-// on the canvas (no photos). `dark` decides the text colours.
+// Share-card look = a colour + a pattern. Both are drawn on the canvas (no
+// photos). The word's owner picks them; the keys match the server's lists in
+// backend/internal/server/staff.go.
 const RED = '#B8432A'
 const PAPER = '#F2EDE3'
 const INK = '#1C1A16'
 
-function fill(ctx, w, h, c) { ctx.fillStyle = c; ctx.fillRect(0, 0, w, h) }
+const ink = (a) => `rgba(28,26,22,${a})`
+const paper = (a) => `rgba(242,237,227,${a})`
+const red = (a) => `rgba(184,67,42,${a})`
+const lightRed = (a) => `rgba(226,128,96,${a})`
 
-export const BACKGROUNDS = [
-  { key: 'paper', label: 'کاغذی', dark: false, draw: (ctx, w, h) => fill(ctx, w, h, PAPER) },
-  { key: 'ink', label: 'مشکی', dark: true, draw: (ctx, w, h) => fill(ctx, w, h, INK) },
-  { key: 'red', label: 'قرمز', dark: true, tile: true, draw: (ctx, w, h) => fill(ctx, w, h, RED) },
+// `dark` picks light text; `tile` marks a coloured ground where the red accent
+// would vanish. line() draws in the ink of the ground, acc() in its accent.
+export const COLORS = [
+  { key: 'paper', label: 'کاغذی', bg: PAPER, dark: false, line: ink, acc: red },
+  { key: 'kahgel', label: 'کاهگلی', bg: '#CDB894', dark: false, line: ink, acc: red },
+  { key: 'ink', label: 'مشکی', bg: INK, dark: true, line: paper, acc: red },
+  { key: 'red', label: 'اجری', bg: RED, dark: true, tile: true, line: paper, acc: ink },
+  { key: 'lapis', label: 'لاجوردی', bg: '#203048', dark: true, line: paper, acc: lightRed },
+  { key: 'olive', label: 'زیتونی', bg: '#4A5436', dark: true, line: paper, acc: lightRed },
+]
+
+export const PATTERNS = [
+  { key: 'none', label: 'ساده', draw: () => {} },
   {
-    key: 'arcs', label: 'کمان‌ها', dark: false,
-    draw: (ctx, w, h) => {
-      fill(ctx, w, h, PAPER)
+    key: 'arcs', label: 'کمان‌ها',
+    draw: (ctx, w, h, t) => {
       const r0 = Math.max(w, h)
-      ctx.strokeStyle = RED
+      ctx.strokeStyle = t.acc(1)
       ctx.lineWidth = Math.max(3, w / 300)
       for (let i = 1; i <= 14; i++) {
         ctx.globalAlpha = 0.5 - i * 0.025
@@ -32,35 +45,32 @@ export const BACKGROUNDS = [
     },
   },
   {
-    key: 'blocks', label: 'هندسی', dark: true,
-    draw: (ctx, w, h) => {
-      fill(ctx, w, h, INK)
+    key: 'blocks', label: 'هندسی',
+    draw: (ctx, w, h, t) => {
       const u = Math.min(w, h) / 6
-      ctx.fillStyle = RED
+      ctx.fillStyle = t.acc(1)
       ctx.beginPath(); ctx.arc(u * 1.5, u * 2.5, u * 1.1, 0, Math.PI * 2); ctx.fill()
-      ctx.fillStyle = '#2e2a24'
+      ctx.fillStyle = t.line(0.08)
       ctx.fillRect(u * 2.6, u * 1.3, u * 1.2, u * 2.3)
-      ctx.fillStyle = 'rgba(184,67,42,0.35)'
+      ctx.fillStyle = t.acc(0.35)
       ctx.fillRect(0, u * 3.6, u * 2.6, u * 0.4)
     },
   },
   {
-    key: 'grid', label: 'شطرنجی', dark: false,
-    draw: (ctx, w, h) => {
-      fill(ctx, w, h, PAPER)
+    key: 'grid', label: 'شطرنجی',
+    draw: (ctx, w, h, t) => {
       const step = Math.round(Math.min(w, h) / 18)
-      ctx.fillStyle = 'rgba(184,67,42,0.35)'
+      ctx.fillStyle = t.acc(0.35)
       for (let y = step; y < h; y += step) for (let x = step; x < w; x += step) {
         ctx.beginPath(); ctx.arc(x, y, Math.max(2, step / 18), 0, Math.PI * 2); ctx.fill()
       }
     },
   },
 
-  // ── Iranian motifs, drawn as quiet line art in the same three colours ──
+  // ── Iranian motifs, drawn as quiet line art in the card's own colours ──
   {
-    key: 'girih', label: 'گره', dark: false,
-    draw: (ctx, w, h) => {
-      fill(ctx, w, h, PAPER)
+    key: 'girih', label: 'گره',
+    draw: (ctx, w, h, t) => {
       const c = Math.min(w, h) / 6
       const star = (x, y, r) => {
         // Eight-pointed star (khatam): two squares, one turned 45°.
@@ -78,18 +88,17 @@ export const BACKGROUNDS = [
       ctx.lineWidth = Math.max(1, w / 400)
       for (let y = 0, row = 0; y <= h + c; y += c, row++) {
         for (let x = (row % 2) * (c / 2); x <= w + c; x += c) {
-          ctx.strokeStyle = 'rgba(28,26,22,0.2)'
+          ctx.strokeStyle = t.line(0.2)
           star(x, y, c * 0.42)
-          ctx.strokeStyle = 'rgba(184,67,42,0.35)'
+          ctx.strokeStyle = t.acc(0.35)
           ctx.beginPath(); ctx.arc(x, y, c * 0.12, 0, Math.PI * 2); ctx.stroke()
         }
       }
     },
   },
   {
-    key: 'arches', label: 'طاق‌ها', dark: true,
-    draw: (ctx, w, h) => {
-      fill(ctx, w, h, INK)
+    key: 'arches', label: 'طاق‌ها',
+    draw: (ctx, w, h, t) => {
       // An arcade of pointed (Persian) arches along the top.
       const n = 5, aw = w / n, ah = Math.min(h * 0.42, aw * 1.9)
       const arch = (x, y, wd, ht) => {
@@ -108,59 +117,57 @@ export const BACKGROUNDS = [
       ctx.lineWidth = Math.max(1.5, w / 360)
       for (let i = 0; i < n; i++) {
         const x = i * aw + aw * 0.12, wd = aw * 0.76
-        ctx.strokeStyle = i === 2 ? 'rgba(184,67,42,0.9)' : 'rgba(242,237,227,0.22)'
+        ctx.strokeStyle = i === 2 ? t.acc(0.9) : t.line(0.22)
         arch(x, h * 0.06, wd, ah)
-        ctx.strokeStyle = 'rgba(242,237,227,0.1)'
+        ctx.strokeStyle = t.line(0.1)
         arch(x + wd * 0.14, h * 0.06 + ah * 0.16, wd * 0.72, ah * 0.84)
       }
-      ctx.fillStyle = 'rgba(242,237,227,0.08)'
+      ctx.fillStyle = t.line(0.08)
       ctx.fillRect(0, h * 0.06 + ah, w, Math.max(2, h / 300))
     },
   },
   {
-    key: 'columns', label: 'تخت جمشید', dark: false,
-    draw: (ctx, w, h) => {
-      fill(ctx, w, h, PAPER)
+    key: 'columns', label: 'تخت جمشید',
+    draw: (ctx, w, h, t) => {
       // A row of columns with paired-animal capitals, reduced to blocks.
       const n = 6, gap = w / n, top = h * 0.07, colH = h * 0.36
       for (let i = 0; i < n; i++) {
         const x = gap * (i + 0.5), cw = gap * 0.14
         const broken = i === 1 || i === 4
         const ht = broken ? colH * 0.55 : colH
-        ctx.fillStyle = 'rgba(28,26,22,0.1)'
+        ctx.fillStyle = t.line(0.1)
         ctx.fillRect(x - cw / 2, top + colH - ht, cw, ht)
         for (let f = 1; f < 4; f++) {
-          ctx.fillStyle = 'rgba(28,26,22,0.06)'
+          ctx.fillStyle = t.line(0.06)
           ctx.fillRect(x - cw / 2 + (cw * f) / 4 - 1, top + colH - ht, 2, ht)
         }
         if (!broken) {
-          ctx.fillStyle = i === 2 ? 'rgba(184,67,42,0.75)' : 'rgba(28,26,22,0.16)'
+          ctx.fillStyle = i === 2 ? t.acc(0.75) : t.line(0.16)
           const capW = gap * 0.5, capH = gap * 0.12
           ctx.fillRect(x - capW / 2, top, capW, capH)
           ctx.beginPath(); ctx.arc(x - capW / 2, top + capH / 2, capH / 2, 0, Math.PI * 2); ctx.fill()
           ctx.beginPath(); ctx.arc(x + capW / 2, top + capH / 2, capH / 2, 0, Math.PI * 2); ctx.fill()
         }
-        ctx.fillStyle = 'rgba(28,26,22,0.14)'
+        ctx.fillStyle = t.line(0.14)
         ctx.fillRect(x - cw, top + colH, cw * 2, Math.max(3, h / 200))
       }
-      ctx.fillStyle = 'rgba(28,26,22,0.12)'
+      ctx.fillStyle = t.line(0.12)
       ctx.fillRect(0, top + colH + Math.max(3, h / 200), w, Math.max(2, h / 400))
     },
   },
   {
-    key: 'garden', label: 'باغ ایرانی', dark: false,
-    draw: (ctx, w, h) => {
-      fill(ctx, w, h, PAPER)
+    key: 'garden', label: 'باغ ایرانی',
+    draw: (ctx, w, h, t) => {
       // Chahar-bagh plan: four beds, crossing water channels, a central pool.
       const s = Math.min(w, h) * 0.8, x0 = (w - s) / 2, y0 = (h - s) / 2
       ctx.lineWidth = Math.max(1.5, w / 360)
-      ctx.strokeStyle = 'rgba(28,26,22,0.14)'
+      ctx.strokeStyle = t.line(0.14)
       ctx.strokeRect(x0, y0, s, s)
       ctx.strokeRect(x0 + s * 0.04, y0 + s * 0.04, s * 0.92, s * 0.92)
-      ctx.fillStyle = 'rgba(184,67,42,0.12)'
+      ctx.fillStyle = t.acc(0.12)
       ctx.fillRect(x0 + s * 0.47, y0 + s * 0.04, s * 0.06, s * 0.92)
       ctx.fillRect(x0 + s * 0.04, y0 + s * 0.47, s * 0.92, s * 0.06)
-      ctx.fillStyle = 'rgba(28,26,22,0.07)'
+      ctx.fillStyle = t.line(0.07)
       for (let gx = 0; gx < 8; gx++) for (let gy = 0; gy < 8; gy++) {
         if (gx === 3 || gx === 4 || gy === 3 || gy === 4) continue
         ctx.beginPath(); ctx.arc(x0 + s * (0.1 + gx * 0.114), y0 + s * (0.1 + gy * 0.114), s * 0.022, 0, Math.PI * 2); ctx.fill()
@@ -172,18 +179,17 @@ export const BACKGROUNDS = [
         i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)
       }
       ctx.closePath()
-      ctx.fillStyle = PAPER; ctx.fill()
-      ctx.strokeStyle = 'rgba(184,67,42,0.6)'; ctx.stroke()
+      ctx.fillStyle = t.bg; ctx.fill()
+      ctx.strokeStyle = t.acc(0.6); ctx.stroke()
     },
   },
   {
-    key: 'shamseh', label: 'شمسه', dark: true, tile: true,
-    draw: (ctx, w, h) => {
-      fill(ctx, w, h, RED)
+    key: 'shamseh', label: 'شمسه',
+    draw: (ctx, w, h, t) => {
       // Sunburst medallion (shamseh) rising from the top edge.
       const cx = w / 2, cy = h * 0.12, R = Math.min(w, h) * 0.46
       ctx.lineWidth = Math.max(1.5, w / 360)
-      ctx.strokeStyle = 'rgba(242,237,227,0.28)'
+      ctx.strokeStyle = t.line(0.28)
       const petals = 24
       ctx.beginPath()
       for (let i = 0; i <= petals * 2; i++) {
@@ -196,7 +202,7 @@ export const BACKGROUNDS = [
       for (const k of [0.62, 0.44, 0.26]) {
         ctx.beginPath(); ctx.arc(cx, cy, R * k, 0, Math.PI * 2); ctx.stroke()
       }
-      ctx.strokeStyle = 'rgba(242,237,227,0.14)'
+      ctx.strokeStyle = t.line(0.14)
       for (let i = 0; i < petals; i++) {
         const a = (i * Math.PI * 2) / petals
         ctx.beginPath(); ctx.moveTo(cx + R * 0.26 * Math.cos(a), cy + R * 0.26 * Math.sin(a))
@@ -205,9 +211,8 @@ export const BACKGROUNDS = [
     },
   },
   {
-    key: 'mehrab', label: 'محراب', dark: true,
-    draw: (ctx, w, h) => {
-      fill(ctx, w, h, INK)
+    key: 'mehrab', label: 'محراب',
+    draw: (ctx, w, h, t) => {
       // A tall pointed arch framing the whole card, with an inner keyline.
       const frame = (m, color) => {
         const x = m, wd = w - 2 * m, top = m, r = wd * 0.62, spring = top + wd * 0.75
@@ -224,21 +229,20 @@ export const BACKGROUNDS = [
       }
       const u = Math.min(w, h)
       ctx.lineWidth = Math.max(1.5, u / 300)
-      frame(u * 0.04, 'rgba(242,237,227,0.22)')
-      frame(u * 0.065, 'rgba(184,67,42,0.8)')
+      frame(u * 0.04, t.line(0.22))
+      frame(u * 0.065, t.acc(0.8))
       ctx.lineWidth = Math.max(1, u / 600)
-      frame(u * 0.085, 'rgba(242,237,227,0.1)')
+      frame(u * 0.085, t.line(0.1))
     },
   },
   {
-    key: 'azadi', label: 'آزادی', dark: false,
-    draw: (ctx, w, h) => {
-      fill(ctx, w, h, PAPER)
+    key: 'azadi', label: 'آزادی',
+    draw: (ctx, w, h, t) => {
       // A tower with a pointed arch, reduced to a few lines.
       const u = Math.min(w, h), bw = u * 0.66, bh = u * 0.5
       const cx = w * 0.3, base = h * 0.08 + bh
       ctx.lineWidth = Math.max(1.5, u / 320)
-      ctx.strokeStyle = 'rgba(28,26,22,0.16)'
+      ctx.strokeStyle = t.line(0.16)
       ctx.beginPath()
       ctx.moveTo(cx - bw / 2, base)
       ctx.quadraticCurveTo(cx - bw * 0.2, base - bh * 0.45, cx - bw * 0.16, base - bh)
@@ -246,27 +250,39 @@ export const BACKGROUNDS = [
       ctx.quadraticCurveTo(cx + bw * 0.2, base - bh * 0.45, cx + bw / 2, base)
       ctx.strokeRect(cx - bw * 0.2, base - bh * 1.12, bw * 0.4, bh * 0.12)
       ctx.stroke()
-      ctx.strokeStyle = 'rgba(184,67,42,0.65)'
+      ctx.strokeStyle = t.acc(0.65)
       ctx.beginPath()
       ctx.moveTo(cx - bw * 0.3, base)
       ctx.quadraticCurveTo(cx - bw * 0.1, base - bh * 0.3, cx, base - bh * 0.55)
       ctx.quadraticCurveTo(cx + bw * 0.1, base - bh * 0.3, cx + bw * 0.3, base)
       ctx.stroke()
-      ctx.strokeStyle = 'rgba(28,26,22,0.1)'
+      ctx.strokeStyle = t.line(0.1)
       for (let i = 1; i <= 3; i++) {
         const y = base - bh * (0.66 + i * 0.08)
         ctx.beginPath(); ctx.moveTo(cx - bw * 0.15, y); ctx.lineTo(cx + bw * 0.15, y); ctx.stroke()
       }
-      ctx.fillStyle = 'rgba(28,26,22,0.12)'
+      ctx.fillStyle = t.line(0.12)
       ctx.fillRect(0, base, w, Math.max(2, u / 400))
     },
   },
 ]
 
-export function bgThumb(bg) {
+export const colorOf = (key) => COLORS.find((c) => c.key === key) || COLORS[0]
+export const patternOf = (key) => PATTERNS.find((p) => p.key === key) || PATTERNS[0]
+
+// drawBackground paints a colour and a pattern.
+export function drawBackground(ctx, w, h, color, pattern) {
+  ctx.fillStyle = color.bg
+  ctx.fillRect(0, 0, w, h)
+  ctx.save()
+  pattern.draw(ctx, w, h, color)
+  ctx.restore()
+}
+
+export function bgThumb(color, pattern) {
   const c = document.createElement('canvas')
   c.width = 144; c.height = 144
-  bg.draw(c.getContext('2d'), 144, 144)
+  drawBackground(c.getContext('2d'), 144, 144, color, pattern)
   return c.toDataURL()
 }
 
@@ -305,7 +321,8 @@ function drawMark(ctx, x, y, s, bgColor, fgColor) {
   ctx.textAlign = 'right'
 }
 
-export async function renderCard(canvas, { word, format, bg, origin }) {
+export async function renderCard(canvas, { word, format, color, pattern, origin }) {
+  const bg = color
   const { w, h } = format
   canvas.width = w
   canvas.height = h
@@ -315,10 +332,10 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
     document.fonts.load(`500 40px ${FONT}`, 'به‌جای'),
   ])
   const dark = bg.dark
-  const paper = !dark
+  const light = !dark
   const fg = dark ? '#fff' : INK
   const soft = (a) => (dark ? `rgba(255,255,255,${a})` : `rgba(20,20,20,${a})`)
-  bg.draw(ctx, w, h)
+  drawBackground(ctx, w, h, color, pattern)
 
   const wide = format.key === 'wide'
   const pad = wide ? 80 : 88
@@ -330,7 +347,7 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
 
   // Brand
   const logo = wide ? 56 : 64
-  drawMark(ctx, right - logo, pad - 6, logo, bg.dark ? PAPER : INK, bg.dark ? (bg.tile ? RED : INK) : PAPER)
+  drawMark(ctx, right - logo, pad - 6, logo, bg.dark ? PAPER : INK, bg.dark ? bg.bg : PAPER)
   ctx.fillStyle = fg
   ctx.font = `800 ${wide ? 34 : 38}px ${FONT}`
   ctx.fillText('قند پارسی', right - logo - 16, pad + logo * 0.62)
@@ -361,7 +378,7 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
     const s = rest[i]
     const rowH = 88
     roundRect(ctx, pad, y - rowH, contentW, rowH, 8)
-    ctx.fillStyle = paper ? 'rgba(20,20,20,0.06)' : 'rgba(255,255,255,0.12)'
+    ctx.fillStyle = light ? "rgba(20,20,20,0.06)" : "rgba(255,255,255,0.12)"
     ctx.fill()
     ctx.fillStyle = fg
     ctx.font = `700 40px ${FONT}`
@@ -384,7 +401,7 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
   if (top) {
     const size = fitFont(ctx, top.text, 900, wide ? 150 : 170, contentW)
     const tw = ctx.measureText(top.text).width
-    ctx.fillStyle = bg.tile ? 'rgba(28,26,22,0.35)' : dark ? 'rgba(184,67,42,0.95)' : 'rgba(184,67,42,0.22)'
+    ctx.fillStyle = bg.tile ? ink(0.35) : dark ? red(0.95) : red(0.22)
     roundRect(ctx, right - tw - 20, y - size * 0.34, tw + 40, size * 0.34, 6)
     ctx.fill()
     ctx.fillStyle = fg
@@ -415,11 +432,20 @@ export async function renderCard(canvas, { word, format, bg, origin }) {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
 }
 
-export function ShareSheet({ word, onClose }) {
+export function ShareSheet({ word, onClose, onStyleSaved }) {
+  const { user } = useAuth()
   const canvasRef = useRef(null)
   const [format, setFormat] = useState(FORMATS[0])
-  const [bg, setBg] = useState(BACKGROUNDS[0])
-  const thumbs = useMemo(() => Object.fromEntries(BACKGROUNDS.map((b) => [b.key, bgThumb(b)])), [])
+  // The look the owner saved; everyone shares the card in it.
+  const [saved, setSaved] = useState({ color: word.cardColor || 'paper', pattern: word.cardPattern || 'none' })
+  const [color, setColor] = useState(colorOf(saved.color))
+  const [pattern, setPattern] = useState(patternOf(saved.pattern))
+  const isOwner = !!user && !!word.author && word.author.username === user.username
+  const canStyle = isOwner || can(user, 'words.moderate')
+  const dirty = color.key !== saved.color || pattern.key !== saved.pattern
+  const [saving, setSaving] = useState(false)
+  const [saveMsg, setSaveMsg] = useState('')
+  const thumbs = useMemo(() => Object.fromEntries(PATTERNS.map((p) => [p.key, bgThumb(color, p)])), [color])
   const [blob, setBlob] = useState(null)
   const [url, setUrl] = useState('')
   const [copied, setCopied] = useState(false)
@@ -435,13 +461,28 @@ export function ShareSheet({ word, onClose }) {
   useEffect(() => {
     let alive = true
     setBlob(null)
-    renderCard(canvasRef.current, { word, format, bg, origin }).then((b) => {
+    renderCard(canvasRef.current, { word, format, color, pattern, origin }).then((b) => {
       if (!alive || !b) return
       setBlob(b)
       setUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(b) })
     })
     return () => { alive = false }
-  }, [word, format, bg])
+  }, [word, format, color, pattern])
+
+  async function saveStyle() {
+    setSaving(true)
+    setSaveMsg('')
+    try {
+      await api.cardStyle(word.id, color.key, pattern.key)
+      setSaved({ color: color.key, pattern: pattern.key })
+      onStyleSaved?.(color.key, pattern.key)
+      setSaveMsg('طرح کارت ذخیره شد. از این به بعد همه کارت را با همین طرح می‌بینند.')
+    } catch (e) {
+      setSaveMsg(e.message)
+    } finally {
+      setSaving(false)
+    }
+  }
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
@@ -494,16 +535,41 @@ export function ShareSheet({ word, onClose }) {
                 ))}
               </div>
             </div>
-            <div className="control">
-              <span className="control-label">پس‌زمینه</span>
-              <div className="bg-picks">
-                {BACKGROUNDS.map((b) => (
-                  <button key={b.key} className={`bg-pick ${b.key === bg.key ? 'on' : ''}`} onClick={() => setBg(b)} title={b.label} aria-label={b.label}>
-                    <img src={thumbs[b.key]} alt="" />
+            {canStyle ? (
+              <>
+                <div className="control">
+                  <span className="control-label">رنگ</span>
+                  <div className="color-picks">
+                    {COLORS.map((c) => (
+                      <button key={c.key} className={`color-pick ${c.key === color.key ? 'on' : ''}`} style={{ background: c.bg }}
+                        onClick={() => setColor(c)} title={c.label} aria-label={c.label} aria-pressed={c.key === color.key} />
+                    ))}
+                  </div>
+                </div>
+                <div className="control">
+                  <span className="control-label">نقش</span>
+                  <div className="bg-picks">
+                    {PATTERNS.map((p) => (
+                      <button key={p.key} className={`bg-pick ${p.key === pattern.key ? 'on' : ''}`} onClick={() => setPattern(p)} title={p.label} aria-label={p.label} aria-pressed={p.key === pattern.key}>
+                        <img src={thumbs[p.key]} alt="" />
+                      </button>
+                    ))}
+                  </div>
+                  <span className="muted small">{color.label} · {pattern.label}</span>
+                </div>
+                <div className="style-save">
+                  <button className="btn btn-sm btn-primary" disabled={!dirty || saving} onClick={saveStyle}>
+                    {dirty ? 'ذخیره به‌عنوان طرح این واژه' : 'طرح فعلی این واژه'}
                   </button>
-                ))}
-              </div>
-            </div>
+                  <span className="muted small">{isOwner ? 'این واژه را تو گذاشته‌ای؛ طرح کارتش با توست.' : 'به‌عنوان مدیر طرح کارت را عوض می‌کنی.'}</span>
+                </div>
+                {saveMsg && <p className="small">{saveMsg}</p>}
+              </>
+            ) : (
+              <p className="muted small">
+                طرح این کارت ({color.label} · {pattern.label}) را {word.author ? word.author.displayName : 'قند پارسی'} انتخاب کرده.
+              </p>
+            )}
 
             <div className="share-actions">
               {canShareFiles && (

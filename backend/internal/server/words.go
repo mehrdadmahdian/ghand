@@ -99,7 +99,7 @@ func (s *Server) handleGetWord(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "پیدا نشد")
 		return
 	}
-	word, err := s.st.GetWord(r.Context(), id, viewerID(r), currentUser(r).IsAdmin())
+	word, err := s.st.GetWord(r.Context(), id, viewerID(r), currentUser(r).Can("words.moderate") || currentUser(r).Can("reports.manage"))
 	if isNotFound(err) {
 		writeErr(w, 404, "این واژه پیدا نشد")
 		return

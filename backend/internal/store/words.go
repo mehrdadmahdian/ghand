@@ -48,6 +48,8 @@ type Word struct {
 	Kind            string       `json:"kind"`
 	RecentVotes     int          `json:"recentVotes"` // votes in the last 7 days
 	Tops            []TopAlt     `json:"tops"`        // up to three leading alternatives
+	CardColor       string       `json:"cardColor"`   // share-card look picked by the owner
+	CardPattern     string       `json:"cardPattern"`
 }
 
 func author(username, name, avatar *string) *Author {
@@ -76,7 +78,7 @@ type ListOpts struct {
 }
 
 const wordSelect = `
-SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind,
+SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind, w.card_color, w.card_pattern,
        u.username, u.display_name, u.avatar_url,
        (SELECT count(*) FROM suggestions s WHERE s.word_id = w.id) AS sugg_count,
        (SELECT count(*) FROM votes v JOIN suggestions s ON s.id = v.suggestion_id WHERE s.word_id = w.id) AS vote_count,
@@ -129,7 +131,7 @@ ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 		var un, dn, av, topText *string
 		var topScore *int
 		var tops []byte
-		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops); err != nil {
+		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops); err != nil {
 			return nil, err
 		}
 		json.Unmarshal(tops, &w.Tops)
@@ -149,7 +151,7 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 	var un, dn, av, topText *string
 	var topScore *int
 	var tops []byte
-	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops)
+	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops)
 	if err != nil {
 		return nil, notFound(err)
 	}

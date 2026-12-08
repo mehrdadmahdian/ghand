@@ -109,3 +109,11 @@ func notFound(err error) error {
 	}
 	return err
 }
+
+// execOne turns "no row changed" into ErrNotFound.
+func execOne(tag pgconn.CommandTag, err error) error {
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
+}

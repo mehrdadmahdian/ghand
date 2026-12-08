@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, faNum, KINDS, REPORT_REASONS, timeAgo } from '../api'
+import { api, can, faNum, KINDS, REPORT_REASONS, timeAgo } from '../api'
 import { useAuth } from '../auth'
 import { AuthorChip, Modal, VoteButton } from '../components/ui'
 import { ShareSheet } from '../components/share'
@@ -60,6 +60,7 @@ export default function WordPage() {
   const [sending, setSending] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [reporting, setReporting] = useState(false)
+  const [editing, setEditing] = useState(null) // suggestion being edited by staff
 
   const load = () => api.word(id).then(setWord).catch((e) => setError(e.message))
   useEffect(() => { setWord(null); load() }, [id, user?.id])
@@ -68,12 +69,15 @@ export default function WordPage() {
   if (!word) return <div className="card skeleton tall" />
 
   const suggestions = word.suggestions || []
+  const sentence = (word.context || '').replace(/^(مثلاً?|نمونه)\s*[:：]\s*/, '')
+  const modWords = can(user, 'words.moderate')
+  const modSugg = can(user, 'suggestions.moderate')
   const totalVotes = suggestions.reduce((n, s) => n + s.up + s.down, 0)
   const positive = suggestions.reduce((n, s) => n + s.up, 0)
   const share = (s) => (positive ? Math.round((s.up / positive) * 100) : 0)
   // The word's example sentence with this suggestion in place of the loanword.
   const example = (s) => {
-    const ctx = (word.context || '').replace(/^مثلاً\s*[:：]\s*/, '')
+    const ctx = sentence
     if (!ctx.includes(word.term)) return null
     const parts = ctx.split(word.term)
     return parts.flatMap((p, i) => (i ? [<strong key={i}>{s.text}</strong>, p] : [p]))
@@ -105,6 +109,22 @@ export default function WordPage() {
     load()
   }
 
+  async function saveSuggestion(e) {
+    e.preventDefault()
+    try {
+      await api.admin.editSuggestion(editing.id, { text: editing.text, note: editing.note })
+      setEditing(null)
+      load()
+    } catch (err) {
+      setEditing({ ...editing, err: err.message })
+    }
+  }
+
+  async function toggleOfficial(s) {
+    await api.admin.editSuggestion(s.id, { official: !s.isOfficial })
+    load()
+  }
+
   async function removeSuggestion(s) {
     if (!window.confirm(`پیشنهاد «${s.text}» پاک شود؟`)) return
     await api.admin.deleteSuggestion(s.id)
@@ -121,7 +141,9 @@ export default function WordPage() {
           </p>
           <p className="wp-q">{coin ? 'برای این واژه چه معادلی بسازیم؟' : 'به‌جای این واژه چه بگوییم؟'}</p>
           <h1 className="wp-term">{word.term}</h1>
-          {word.context && <p className="wp-context">{word.context}</p>}
+          {sentence && (
+            <p className="wp-context"><span className="wp-label">نمونه</span>{sentence}</p>
+          )}
           <dl className="wp-facts">
             <div><dt>پیشنهاد</dt><dd>{faNum(suggestions.length)}</dd></div>
             <div><dt>رأی</dt><dd>{faNum(totalVotes)}</dd></div>
@@ -134,10 +156,10 @@ export default function WordPage() {
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden><path fill="currentColor" d="M18 16a3 3 0 0 0-2.4 1.2l-6.7-3.4a3 3 0 0 0 0-1.6l6.7-3.4A3 3 0 1 0 15 7l-6.7 3.4a3 3 0 1 0 0 3.2L15 17a3 3 0 1 0 3-1z" /></svg>
               کارت هم‌رسانی
             </button>
-            {user && !user.isAdmin && (
+            {user && !modWords && (
               <button className="btn-link" onClick={() => setReporting(true)}>گزارش</button>
             )}
-            {user?.isAdmin && (
+            {modWords && (
               <button className="btn-link" onClick={toggleHidden}>{word.hidden ? 'نمایش دوباره' : 'پنهان کن'}</button>
             )}
           </div>
@@ -153,17 +175,35 @@ export default function WordPage() {
             <li key={s.id} className={`wp-item ${i === 0 && s.up > 0 ? 'is-lead' : ''}`}>
               <span className="wp-rank">{faNum(i + 1)}</span>
               <div className="wp-body">
-                <div className="wp-line">
-                  <span className="wp-text">{s.text}</span>
-                  <VoteButton suggestion={s} onChange={update} />
-                </div>
+                {editing?.id === s.id ? (
+                  <form className="wp-edit" onSubmit={saveSuggestion}>
+                    <input className="input" value={editing.text} maxLength={60} required onChange={(e) => setEditing({ ...editing, text: e.target.value })} aria-label="پیشنهاد" />
+                    <input className="input" value={editing.note} maxLength={200} placeholder="توضیح" onChange={(e) => setEditing({ ...editing, note: e.target.value })} aria-label="توضیح" />
+                    {editing.err && <p className="form-error">{editing.err}</p>}
+                    <div className="wp-edit-actions">
+                      <button className="btn btn-sm btn-primary">ذخیره</button>
+                      <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEditing(null)}>انصراف</button>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="wp-line">
+                    <span className="wp-text">{s.text}</span>
+                    <VoteButton suggestion={s} onChange={update} />
+                  </div>
+                )}
                 {example(s) ? <p className="wp-example">{example(s)}</p> : s.note && <p className="wp-example">{s.note}</p>}
                 {example(s) && s.note && <p className="wp-note">{s.note}</p>}
                 <div className="wp-foot">
                   <div className="wp-bar"><span style={{ width: `${share(s)}%` }} /></div>
                   {positive > 0 && <span className="wp-pct">٪{faNum(share(s))}</span>}
                   <span className="wp-author">{s.isOfficial ? 'پیشنهاد اولیه' : s.author ? <Link to={`/u/${s.author.username}`}>{s.author.displayName}</Link> : 'ناشناس'}</span>
-                  {user?.isAdmin && <button className="link-danger" onClick={() => removeSuggestion(s)}>پاک کن</button>}
+                  {modSugg && (
+                    <span className="wp-mod">
+                      <button className="btn-link" onClick={() => setEditing({ id: s.id, text: s.text, note: s.note || '' })}>ویرایش</button>
+                      <button className="btn-link" onClick={() => toggleOfficial(s)}>{s.isOfficial ? 'برداشتن «اولیه»' : 'پیشنهاد اولیه کن'}</button>
+                      <button className="link-danger" onClick={() => removeSuggestion(s)}>پاک کن</button>
+                    </span>
+                  )}
                 </div>
               </div>
             </li>
@@ -175,10 +215,10 @@ export default function WordPage() {
           {user ? (
             <form onSubmit={submit} className="wp-form">
               <div className="wp-form-row">
-                <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={coin ? 'واژه‌ی تازه' : 'مثلاً: بازخورد'} maxLength={60} required />
+                <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={coin ? 'واژه‌ی تازه' : 'نمونه: بازخورد'} maxLength={60} required />
                 <button className="btn btn-primary" disabled={sending || !text.trim()}>{sending ? '…' : 'ثبت'}</button>
               </div>
-              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح یا مثال کوتاه (اختیاری)" maxLength={300} />
+              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح کوتاه (اختیاری)" maxLength={300} />
               {formErr && <p className="form-error">{formErr}</p>}
             </form>
           ) : (
@@ -187,7 +227,10 @@ export default function WordPage() {
         </div>
       </section>
 
-      {sharing && <ShareSheet word={word} onClose={() => setSharing(false)} />}
+      {sharing && (
+        <ShareSheet word={word} onClose={() => setSharing(false)}
+          onStyleSaved={(cardColor, cardPattern) => setWord((w) => ({ ...w, cardColor, cardPattern }))} />
+      )}
       {reporting && <ReportDialog word={word} onClose={() => setReporting(false)} />}
     </div>
   )
