@@ -89,7 +89,7 @@ type ListOpts struct {
 	IncludeHidden bool
 	Kind          string // "" | "find" | "coin"
 	// "" | "empty" (no suggestions yet, and a replacement is wanted) | "noneed"
-	Filter string
+	Filter   string
 	Category string // category slug, "" for all
 }
 
@@ -186,7 +186,7 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 		return nil, ErrNotFound
 	}
 	json.Unmarshal(tops, &w.Tops)
-		json.Unmarshal(cats, &w.Categories)
+	json.Unmarshal(cats, &w.Categories)
 	w.Author = author(un, dn, av)
 	if topText != nil {
 		w.Top = &TopAlt{Text: *topText, Score: *topScore}
