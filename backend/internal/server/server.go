@@ -80,23 +80,47 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/subscribe/confirm", s.handleSubscribeConfirm)
 	mux.HandleFunc("POST /api/unsubscribe", s.handleUnsubscribe) // also RFC 8058 one-click from mail apps
 
-	// Admin
-	mux.Handle("GET /api/admin/overview", s.requireAdmin(s.handleAdminOverview))
-	mux.Handle("GET /api/admin/reports", s.requireAdmin(s.handleAdminReports))
-	mux.Handle("POST /api/admin/reports/{id}/resolve", s.requireAdmin(s.handleAdminResolveReport))
-	mux.Handle("GET /api/admin/users", s.requireAdmin(s.handleAdminUsers))
-	mux.Handle("POST /api/admin/users/{id}/block", s.requireAdmin(s.handleAdminBlock))
-	mux.Handle("GET /api/admin/words", s.requireAdmin(s.handleAdminWords))
-	mux.Handle("POST /api/admin/words/{id}/hide", s.requireAdmin(s.handleAdminHideWord))
-	mux.Handle("DELETE /api/admin/suggestions/{id}", s.requireAdmin(s.handleAdminDeleteSuggestion))
-	mux.Handle("GET /api/admin/messages", s.requireAdmin(s.handleAdminMessages))
-	mux.Handle("GET /api/admin/queue", s.requireAdmin(s.handleAdminQueue))
-	mux.Handle("POST /api/admin/queue", s.requireAdmin(s.handleAdminQueueAdd))
-	mux.Handle("PUT /api/admin/queue/settings", s.requireAdmin(s.handleAdminQueueSettings))
-	mux.Handle("POST /api/admin/queue/{id}/publish", s.requireAdmin(s.handleAdminQueueAction(s.st.PublishQueued)))
-	mux.Handle("POST /api/admin/queue/{id}/front", s.requireAdmin(s.handleAdminQueueAction(s.st.MoveQueuedToFront)))
-	mux.Handle("DELETE /api/admin/queue/{id}", s.requireAdmin(s.handleAdminQueueAction(s.st.RemoveQueued)))
-	mux.Handle("POST /api/admin/messages/{id}/read", s.requireAdmin(s.handleAdminReadMessage))
+	// Owner (or staff) picks the share-card look.
+	mux.Handle("PUT /api/words/{id}/card", s.requireUser(s.limit(s.postLimit, s.handleCardStyle)))
+
+	// Staff. Each route needs one permission; the super admin has them all.
+	perm := s.requirePerm
+	mux.Handle("GET /api/admin/overview", s.requireStaff(s.handleAdminOverview))
+	mux.Handle("GET /api/admin/reports", perm("reports.manage", s.handleAdminReports))
+	mux.Handle("POST /api/admin/reports/{id}/resolve", perm("reports.manage", s.handleAdminResolveReport))
+
+	mux.Handle("GET /api/admin/users", perm("users.view", s.handleAdminUsers))
+	mux.Handle("POST /api/admin/users/{id}/block", perm("users.manage", s.handleAdminBlock))
+	mux.Handle("POST /api/admin/users/{id}/signout", perm("users.manage", s.handleAdminSignOut))
+	mux.Handle("PATCH /api/admin/users/{id}", perm("users.manage", s.handleAdminEditUser))
+	mux.Handle("DELETE /api/admin/users/{id}/votes", perm("users.manage", s.handleAdminWipeVotes))
+	mux.Handle("DELETE /api/admin/users/{id}/content", perm("users.manage", s.handleAdminDeleteContent))
+	mux.Handle("DELETE /api/admin/users/{id}", perm("users.manage", s.handleAdminDeleteUser))
+
+	mux.Handle("GET /api/admin/words", perm("words.moderate", s.handleAdminWords))
+	mux.Handle("POST /api/admin/words/{id}/hide", perm("words.moderate", s.handleAdminHideWord))
+	mux.Handle("PATCH /api/admin/words/{id}", perm("words.moderate", s.handleAdminEditWord))
+	mux.Handle("DELETE /api/admin/words/{id}", perm("words.moderate", s.handleAdminDeleteWord))
+	mux.Handle("DELETE /api/admin/suggestions/{id}", perm("suggestions.moderate", s.handleAdminDeleteSuggestion))
+	mux.Handle("PATCH /api/admin/suggestions/{id}", perm("suggestions.moderate", s.handleAdminEditSuggestion))
+
+	mux.Handle("GET /api/admin/messages", perm("messages.read", s.handleAdminMessages))
+	mux.Handle("POST /api/admin/messages/{id}/read", perm("messages.read", s.handleAdminReadMessage))
+
+	mux.Handle("GET /api/admin/queue", perm("queue.manage", s.handleAdminQueue))
+	mux.Handle("POST /api/admin/queue", perm("queue.manage", s.handleAdminQueueAdd))
+	mux.Handle("PUT /api/admin/queue/settings", perm("queue.manage", s.handleAdminQueueSettings))
+	mux.Handle("POST /api/admin/queue/{id}/publish", perm("queue.manage", s.handleAdminQueueAction("queue.publish", s.st.PublishQueued)))
+	mux.Handle("POST /api/admin/queue/{id}/front", perm("queue.manage", s.handleAdminQueueAction("queue.front", s.st.MoveQueuedToFront)))
+	mux.Handle("DELETE /api/admin/queue/{id}", perm("queue.manage", s.handleAdminQueueAction("queue.remove", s.st.RemoveQueued)))
+
+	// Super admin only: roles, who holds them, and the action log.
+	mux.Handle("GET /api/admin/roles", s.requireSuper(s.handleAdminRoles))
+	mux.Handle("POST /api/admin/roles", s.requireSuper(s.handleAdminCreateRole))
+	mux.Handle("PUT /api/admin/roles/{id}", s.requireSuper(s.handleAdminUpdateRole))
+	mux.Handle("DELETE /api/admin/roles/{id}", s.requireSuper(s.handleAdminDeleteRole))
+	mux.Handle("PUT /api/admin/users/{id}/role", s.requireSuper(s.handleAdminAssignRole))
+	mux.Handle("GET /api/admin/log", s.requireSuper(s.handleAdminLog))
 
 	return s.recoverer(s.securityHeaders(s.csrf(s.loadUser(mux))))
 }
@@ -164,6 +188,9 @@ func (s *Server) loadUser(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if c, err := r.Cookie(sessionCookie); err == nil && c.Value != "" {
 			if u, err := s.st.UserBySession(r.Context(), hashToken(c.Value)); err == nil && !u.IsBlocked() {
+				if err := s.st.LoadPermissions(r.Context(), u); err != nil {
+					slog.Error("load permissions", "err", err)
+				}
 				r = r.WithContext(context.WithValue(r.Context(), userKey, u))
 			}
 		}
@@ -193,7 +220,29 @@ func (s *Server) requireUser(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) requireAdmin(h http.HandlerFunc) http.Handler {
+// Staff routes answer 404 to everyone else, so the panel's API isn't advertised.
+
+func (s *Server) requirePerm(p string, h http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !currentUser(r).Can(p) {
+			writeErr(w, 404, "پیدا نشد")
+			return
+		}
+		h(w, r)
+	})
+}
+
+func (s *Server) requireStaff(h http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !currentUser(r).IsStaff() {
+			writeErr(w, 404, "پیدا نشد")
+			return
+		}
+		h(w, r)
+	})
+}
+
+func (s *Server) requireSuper(h http.HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !currentUser(r).IsAdmin() {
 			writeErr(w, 404, "پیدا نشد")

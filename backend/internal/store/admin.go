@@ -118,6 +118,9 @@ type AdminUser struct {
 	Email       string     `json:"email"`
 	AvatarURL   string     `json:"avatarUrl"`
 	Role        string     `json:"role"`
+	RoleID      *int64     `json:"roleId"`
+	RoleName    string     `json:"roleName"`
+	Bio         string     `json:"bio"`
 	Google      bool       `json:"google"`
 	BlockedAt   *time.Time `json:"blockedAt"`
 	CreatedAt   time.Time  `json:"createdAt"`
@@ -127,16 +130,18 @@ type AdminUser struct {
 	Reported    int        `json:"reported"`
 }
 
-func (s *Store) ListUsers(ctx context.Context, q string, limit, offset int) ([]AdminUser, error) {
+func (s *Store) ListUsers(ctx context.Context, q, filter string, limit, offset int) ([]AdminUser, error) {
 	rows, err := s.DB.Query(ctx, `
-SELECT u.id, u.username, u.display_name, u.email, u.avatar_url, u.role, u.google_sub IS NOT NULL, u.blocked_at, u.created_at,
+SELECT u.id, u.username, u.display_name, u.email, u.avatar_url, u.role, u.role_id, COALESCE(rl.name, ''), u.bio, u.google_sub IS NOT NULL, u.blocked_at, u.created_at,
        (SELECT count(*) FROM words w WHERE w.created_by = u.id)::int,
        (SELECT count(*) FROM suggestions s WHERE s.created_by = u.id)::int,
        (SELECT count(*) FROM votes v WHERE v.user_id = u.id)::int,
        (SELECT count(*) FROM reports r JOIN words w ON w.id = r.word_id WHERE w.created_by = u.id)::int
 FROM users u
-WHERE ($1 = '' OR u.username ILIKE '%'||$1||'%' OR u.display_name ILIKE '%'||$1||'%' OR u.email ILIKE '%'||$1||'%')
-ORDER BY u.created_at DESC LIMIT $2 OFFSET $3`, q, limit, offset)
+LEFT JOIN roles rl ON rl.id = u.role_id
+WHERE ($4 = '' OR ($4 = 'staff' AND (u.role = 'admin' OR u.role_id IS NOT NULL)) OR ($4 = 'blocked' AND u.blocked_at IS NOT NULL))
+  AND ($1 = '' OR u.username ILIKE '%'||$1||'%' OR u.display_name ILIKE '%'||$1||'%' OR u.email ILIKE '%'||$1||'%')
+ORDER BY u.created_at DESC LIMIT $2 OFFSET $3`, q, limit, offset, filter)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +149,7 @@ ORDER BY u.created_at DESC LIMIT $2 OFFSET $3`, q, limit, offset)
 	out := []AdminUser{}
 	for rows.Next() {
 		var u AdminUser
-		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.AvatarURL, &u.Role, &u.Google, &u.BlockedAt, &u.CreatedAt,
+		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.AvatarURL, &u.Role, &u.RoleID, &u.RoleName, &u.Bio, &u.Google, &u.BlockedAt, &u.CreatedAt,
 			&u.Words, &u.Suggestions, &u.Votes, &u.Reported); err != nil {
 			return nil, err
 		}

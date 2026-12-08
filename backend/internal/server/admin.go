@@ -51,12 +51,19 @@ func (s *Server) handleAdminResolveReport(w http.ResponseWriter, r *http.Request
 		writeErr(w, 400, "کار نامعتبر")
 		return
 	}
+	if err == nil {
+		s.audit(r, "report."+req.Action, "report", id, "")
+	}
 	s.done(w, err)
 }
 
 func (s *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
-	users, err := s.st.ListUsers(r.Context(), cleanText(r.URL.Query().Get("q")), 50, max(0, offset))
+	filter := r.URL.Query().Get("filter")
+	if filter != "staff" && filter != "blocked" {
+		filter = ""
+	}
+	users, err := s.st.ListUsers(r.Context(), cleanText(r.URL.Query().Get("q")), filter, 50, max(0, offset))
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -76,11 +83,14 @@ func (s *Server) handleAdminBlock(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	if id == currentUser(r).ID {
-		writeErr(w, 400, "نمی‌توانی خودت را مسدود کنی")
+	if !s.canTouchUser(w, r, id) {
 		return
 	}
-	s.done(w, s.st.SetBlocked(r.Context(), id, req.Blocked))
+	err := s.st.SetBlocked(r.Context(), id, req.Blocked)
+	if err == nil {
+		s.audit(r, map[bool]string{true: "user.block", false: "user.unblock"}[req.Blocked], "user", id, "")
+	}
+	s.done(w, err)
 }
 
 func (s *Server) handleAdminWords(w http.ResponseWriter, r *http.Request) {
@@ -106,7 +116,11 @@ func (s *Server) handleAdminHideWord(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	s.done(w, s.st.SetWordHidden(r.Context(), id, req.Hidden))
+	err := s.st.SetWordHidden(r.Context(), id, req.Hidden)
+	if err == nil {
+		s.audit(r, map[bool]string{true: "word.hide", false: "word.show"}[req.Hidden], "word", id, "")
+	}
+	s.done(w, err)
 }
 
 func (s *Server) handleAdminDeleteSuggestion(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +129,11 @@ func (s *Server) handleAdminDeleteSuggestion(w http.ResponseWriter, r *http.Requ
 		writeErr(w, 404, "پیدا نشد")
 		return
 	}
-	s.done(w, s.st.DeleteSuggestion(r.Context(), id))
+	err := s.st.DeleteSuggestion(r.Context(), id)
+	if err == nil {
+		s.audit(r, "suggestion.delete", "suggestion", id, "")
+	}
+	s.done(w, err)
 }
 
 func (s *Server) handleAdminMessages(w http.ResponseWriter, r *http.Request) {

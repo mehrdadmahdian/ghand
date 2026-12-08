@@ -142,7 +142,11 @@ func (s *Server) handleAdminQueueSettings(w http.ResponseWriter, r *http.Request
 		writeErr(w, 400, fmt.Sprintf("عددی بین ۰ تا %d", maxPerDay))
 		return
 	}
-	s.done(w, s.st.SetSetting(r.Context(), settingPerDay, strconv.Itoa(req.PerDay)))
+	err := s.st.SetSetting(r.Context(), settingPerDay, strconv.Itoa(req.PerDay))
+	if err == nil {
+		s.audit(r, "queue.pace", "", 0, strconv.Itoa(req.PerDay))
+	}
+	s.done(w, err)
 }
 
 func (s *Server) handleAdminQueueAdd(w http.ResponseWriter, r *http.Request) {
@@ -161,16 +165,23 @@ func (s *Server) handleAdminQueueAdd(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
+	if added > 0 {
+		s.audit(r, "queue.add", "", 0, strconv.Itoa(added))
+	}
 	writeJSON(w, 200, map[string]any{"added": added, "skipped": skipped})
 }
 
-func (s *Server) handleAdminQueueAction(action func(context.Context, int64) error) http.HandlerFunc {
+func (s *Server) handleAdminQueueAction(name string, action func(context.Context, int64) error) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, ok := pathID(r)
 		if !ok {
 			writeErr(w, 404, "پیدا نشد")
 			return
 		}
-		s.done(w, action(r.Context(), id))
+		err := action(r.Context(), id)
+		if err == nil {
+			s.audit(r, name, "word", id, "")
+		}
+		s.done(w, err)
 	}
 }

@@ -38,6 +38,7 @@ export const api = {
   vote: (id, value) => request('PUT', `/suggestions/${id}/vote`, { value }),
   profile: (username) => request('GET', `/users/${encodeURIComponent(username)}`),
   updateMe: (b) => request('PATCH', '/me', b),
+  cardStyle: (id, color, pattern) => request('PUT', `/words/${id}/card`, { color, pattern }),
   report: (id, b) => request('POST', `/words/${id}/report`, b),
   contact: (b) => request('POST', '/contact', b),
   subscribe: (email) => request('POST', '/subscribe', { email }),
@@ -48,11 +49,25 @@ export const api = {
     overview: () => request('GET', '/admin/overview'),
     reports: (status = 'open') => request('GET', `/admin/reports?status=${status}`),
     resolve: (id, action) => request('POST', `/admin/reports/${id}/resolve`, { action }),
-    users: (q = '') => request('GET', `/admin/users?q=${encodeURIComponent(q)}`),
+    users: (q = '', filter = '') => request('GET', `/admin/users?q=${encodeURIComponent(q)}&filter=${filter}`),
     block: (id, blocked) => request('POST', `/admin/users/${id}/block`, { blocked }),
+    signOut: (id) => request('POST', `/admin/users/${id}/signout`),
+    editUser: (id, b) => request('PATCH', `/admin/users/${id}`, b),
+    wipeVotes: (id) => request('DELETE', `/admin/users/${id}/votes`),
+    deleteContent: (id) => request('DELETE', `/admin/users/${id}/content`),
+    deleteUser: (id) => request('DELETE', `/admin/users/${id}`),
+    assignRole: (id, roleId) => request('PUT', `/admin/users/${id}/role`, { roleId }),
+    roles: () => request('GET', '/admin/roles'),
+    createRole: (b) => request('POST', '/admin/roles', b),
+    updateRole: (id, b) => request('PUT', `/admin/roles/${id}`, b),
+    deleteRole: (id) => request('DELETE', `/admin/roles/${id}`),
+    log: (offset = 0) => request('GET', `/admin/log?offset=${offset}`),
     words: (q = '') => request('GET', `/admin/words?q=${encodeURIComponent(q)}`),
     hideWord: (id, hidden) => request('POST', `/admin/words/${id}/hide`, { hidden }),
+    editWord: (id, b) => request('PATCH', `/admin/words/${id}`, b),
+    deleteWord: (id) => request('DELETE', `/admin/words/${id}`),
     deleteSuggestion: (id) => request('DELETE', `/admin/suggestions/${id}`),
+    editSuggestion: (id, b) => request('PATCH', `/admin/suggestions/${id}`, b),
     messages: () => request('GET', '/admin/messages'),
     readMessage: (id, read) => request('POST', `/admin/messages/${id}/read`, { read }),
     queue: () => request('GET', '/admin/queue'),
@@ -62,6 +77,19 @@ export const api = {
     queueFront: (id) => request('POST', `/admin/queue/${id}/front`),
     queueRemove: (id) => request('DELETE', `/admin/queue/${id}`),
   },
+}
+
+// can reports whether the signed-in person holds a staff permission.
+export const can = (user, perm) => !!user && (user.isSuperAdmin || (user.permissions || []).includes(perm))
+
+export const PERMISSIONS = {
+  'reports.manage': 'رسیدگی به گزارش‌ها',
+  'words.moderate': 'ویرایش، پنهان‌کردن و حذف واژه‌ها',
+  'suggestions.moderate': 'ویرایش، حذف و رسمی‌کردن پیشنهادها',
+  'users.view': 'دیدن فهرست کاربرها و ایمیل‌ها',
+  'users.manage': 'مسدودکردن، ویرایش و حذف کاربرها',
+  'queue.manage': 'صف انتشار و تعداد روزانه',
+  'messages.read': 'خواندن پیام‌های تماس',
 }
 
 export const KINDS = {

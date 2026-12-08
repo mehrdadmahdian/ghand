@@ -28,7 +28,7 @@ docker compose up -d --build
 ## ورود با گوگل
 
 1. در [Google Cloud Console](https://console.cloud.google.com/apis/credentials) یک «OAuth client ID» از نوع Web application بسازید.
-2. در Authorized redirect URIs این را بگذارید: `APP_ORIGIN/api/auth/google/callback` (مثلاً `http://localhost:8080/api/auth/google/callback`).
+2. در Authorized redirect URIs این را بگذارید: `APP_ORIGIN/api/auth/google/callback` (نمونه: `http://localhost:8080/api/auth/google/callback`).
 3. `GOOGLE_CLIENT_ID` و `GOOGLE_CLIENT_SECRET` را در `.env` بگذارید و `docker compose up -d` بزنید. دکمه‌ی «ادامه با گوگل» خودکار نمایش داده می‌شود.
 
 ## توسعه بدون داکر
@@ -82,7 +82,8 @@ docker-compose.yml       db (Postgres 17) + api + web
 - نشست‌ها توکن تصادفی ۲۵۶ بیتی در کوکی `HttpOnly` و `SameSite=Lax`؛ در پایگاه داده فقط هش SHA-256 آن ذخیره می‌شود. پس از HTTPS، `COOKIE_SECURE=true` بگذارید.
 - CSRF: هر درخواست تغییردهنده باید هدر `X-Requested-With: ghande` داشته باشد و Origin آن با `APP_ORIGIN` یکی باشد.
 - گوگل: جریان Authorization Code با PKCE و state؛ فقط ایمیل‌های تأییدشده پذیرفته می‌شوند. اگر حساب ایمیل/رمزی با همان ایمیل وجود داشته باشد که ایمیلش تأیید نشده، با ورود گوگل رمز قبلی حذف و نشست‌هایش باطل می‌شود (جلوگیری از تصاحب حساب با ثبت‌نام زودتر).
-- مدیرها فقط از خط فرمان ساخته می‌شوند و هیچ راهی از وب یا API برای این کار نیست: `docker compose run --rm api make-admin <email>`.
+- مدیر اصلی فقط از خط فرمان ساخته می‌شود و هیچ راهی از وب یا API برای این کار نیست: `docker compose run --rm api make-admin <email>`.
+- مدیر اصلی در پنل، برگه‌ی «نقش‌ها»، نقش می‌سازد (مجموعه‌ای از دسترسی‌ها: `reports.manage`، `words.moderate`، `suggestions.moderate`، `users.view`، `users.manage`، `queue.manage`، `messages.read`) و از برگه‌ی «کاربرها» آن را به دیگران می‌دهد. نقش‌ها و «گزارش کارها» (هر کار مدیریتی ثبت می‌شود) فقط برای مدیر اصلی است. کسی که نقش دارد نمی‌تواند روی حساب مدیرهای دیگر کاری بکند.
 - داده‌ی نمایشی (فقط برای تست محلی، هرگز روی سایت واقعی): `docker compose run --rm -e DEMO_SEED=1 api demo-seed 1000` و برای پاک کردن همه‌اش `docker compose run --rm -e DEMO_SEED=1 api demo-wipe`. این ردیف‌ها با `is_demo` علامت خورده‌اند.
 - محدودیت نرخ: ۱۰ تلاش ورود/ثبت‌نام و ۶۰ نوشتن در دقیقه برای هر IP.
 - اعتبارسنجی و پاک‌سازی ورودی‌ها (یکسان‌سازی ی/ک عربی، حذف نویسه‌های کنترلی، سقف طول)، سقف حجم بدنه، کوئری‌های پارامتری.

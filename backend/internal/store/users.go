@@ -22,16 +22,41 @@ type User struct {
 	CreatedAt     time.Time  `json:"createdAt"`
 	Role          string     `json:"-"`
 	BlockedAt     *time.Time `json:"-"`
+	RoleID        *int64     `json:"-"`
+	// Filled from the user's staff role by LoadPermissions.
+	RoleName    string   `json:"-"`
+	Permissions []string `json:"-"`
 }
 
-func (u *User) IsAdmin() bool   { return u != nil && u.Role == "admin" }
+// IsAdmin reports the super admin, who can do everything. Only the CLI makes one.
+func (u *User) IsAdmin() bool { return u != nil && u.Role == "admin" }
+
+// IsStaff reports anyone who can open the admin panel.
+func (u *User) IsStaff() bool { return u.IsAdmin() || (u != nil && len(u.Permissions) > 0) }
+
+// Can reports whether the user holds a permission.
+func (u *User) Can(perm string) bool {
+	if u.IsAdmin() {
+		return true
+	}
+	if u == nil {
+		return false
+	}
+	for _, p := range u.Permissions {
+		if p == perm {
+			return true
+		}
+	}
+	return false
+}
+
 func (u *User) IsBlocked() bool { return u != nil && u.BlockedAt != nil }
 
-const userCols = `id, email, email_verified, password_hash, google_sub, username, display_name, bio, avatar_url, created_at, role, blocked_at`
+const userCols = `id, email, email_verified, password_hash, google_sub, username, display_name, bio, avatar_url, created_at, role, blocked_at, role_id`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	u := &User{}
-	err := row.Scan(&u.ID, &u.Email, &u.EmailVerified, &u.PasswordHash, &u.GoogleSub, &u.Username, &u.DisplayName, &u.Bio, &u.AvatarURL, &u.CreatedAt, &u.Role, &u.BlockedAt)
+	err := row.Scan(&u.ID, &u.Email, &u.EmailVerified, &u.PasswordHash, &u.GoogleSub, &u.Username, &u.DisplayName, &u.Bio, &u.AvatarURL, &u.CreatedAt, &u.Role, &u.BlockedAt, &u.RoleID)
 	if err != nil {
 		return nil, notFound(err)
 	}
