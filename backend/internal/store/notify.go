@@ -8,7 +8,7 @@ import (
 
 // Notification kinds. Each person chooses, per kind, whether it shows on the
 // site and whether it is emailed.
-var NotifyKinds = []string{"suggestion", "lead", "votes", "comment", "reply", "note"}
+var NotifyKinds = []string{"suggestion", "lead", "votes", "comment", "reply", "note", "review"}
 
 type NotifyPref struct {
 	Site  bool `json:"site"`
@@ -24,6 +24,7 @@ func DefaultPrefs() map[string]NotifyPref {
 		"comment":    {Site: true},
 		"reply":      {Site: true},
 		"note":       {Site: true},
+		"review":     {Site: true}, // staff decided on a word you sent that was already here
 	}
 }
 

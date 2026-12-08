@@ -65,6 +65,7 @@ func (s *Server) Handler() http.Handler {
 	// Words / referendums
 	mux.HandleFunc("GET /api/words", s.handleListWords)
 	mux.Handle("POST /api/words", s.requireUser(s.limit(s.postLimit, s.handleCreateWord)))
+	mux.HandleFunc("GET /api/words/similar", s.handleSimilarWords)
 	mux.HandleFunc("GET /api/words/{id}", s.handleGetWord)
 	mux.Handle("POST /api/words/{id}/suggestions", s.requireUser(s.limit(s.postLimit, s.handleCreateSuggestion)))
 	mux.Handle("PUT /api/suggestions/{id}/vote", s.requireUser(s.limit(s.postLimit, s.handleVote)))
@@ -136,6 +137,9 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/admin/words/{id}", perm("words.moderate", s.handleAdminDeleteWord))
 	mux.Handle("DELETE /api/admin/suggestions/{id}", perm("suggestions.moderate", s.handleAdminDeleteSuggestion))
 	mux.Handle("PATCH /api/admin/suggestions/{id}", perm("suggestions.moderate", s.handleAdminEditSuggestion))
+	mux.Handle("GET /api/admin/dupes", perm("words.moderate", s.handleAdminDupes))
+	mux.Handle("POST /api/admin/dupes/{id}/merge", perm("words.moderate", s.handleAdminMergeDupe))
+	mux.Handle("POST /api/admin/dupes/{id}/add", perm("words.moderate", s.handleAdminAddDupe))
 
 	mux.Handle("GET /api/admin/messages", perm("messages.read", s.handleAdminMessages))
 	mux.Handle("POST /api/admin/messages/{id}/read", perm("messages.read", s.handleAdminReadMessage))

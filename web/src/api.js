@@ -50,6 +50,7 @@ export const api = {
   setNoNeed: (id, value) => request('PUT', `/words/${id}/no-need`, { value }),
   word: (id) => request('GET', `/words/${id}`),
   createWord: (b) => request('POST', '/words', b),
+  similarWords: (q) => request('GET', `/words/similar?q=${encodeURIComponent(q)}`),
   suggest: (id, b) => request('POST', `/words/${id}/suggestions`, b),
   vote: (id, value) => request('PUT', `/suggestions/${id}/vote`, { value }),
   profile: (username) => request('GET', `/users/${encodeURIComponent(username)}`),
@@ -102,6 +103,9 @@ export const api = {
     editWord: (id, b) => request('PATCH', `/admin/words/${id}`, b),
     deleteWord: (id) => request('DELETE', `/admin/words/${id}`),
     deleteSuggestion: (id) => request('DELETE', `/admin/suggestions/${id}`),
+    dupes: (status = 'pending') => request('GET', `/admin/dupes?status=${status}`),
+    mergeDupe: (id) => request('POST', `/admin/dupes/${id}/merge`),
+    addDupe: (id, b) => request('POST', `/admin/dupes/${id}/add`, b),
     editSuggestion: (id, b) => request('PATCH', `/admin/suggestions/${id}`, b),
     messages: () => request('GET', '/admin/messages'),
     readMessage: (id, read) => request('POST', `/admin/messages/${id}/read`, { read }),
@@ -147,6 +151,7 @@ export const NOTIFY_KINDS = {
   comment: { label: 'گفت‌وگو', hint: 'کسی در گفت‌وگوی واژه‌ای که دنبال می‌کنی چیزی نوشت.' },
   reply: { label: 'جواب به تو', hint: 'کسی در گفت‌وگو جواب نوشته‌ی تو را داد.' },
   note: { label: 'شعر و نقل‌قول', hint: 'برای واژه‌ای که دنبال می‌کنی شعر یا نقل‌قولی آمد.' },
+  review: { label: 'بررسی واژه‌ی تکراری', hint: 'واژه‌ای که فرستادی از قبل بود و بررسی‌اش تمام شد.' },
 }
 
 export const KINDS = {

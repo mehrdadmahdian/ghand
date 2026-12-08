@@ -33,6 +33,14 @@ func (s *Store) QueueWord(ctx context.Context, in QueueInput) (int64, error) {
 		return 0, err
 	}
 	defer tx.Rollback(ctx)
+	// Same word typed differently (half-space, Arabic letters…) counts as taken.
+	var taken bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM words WHERE fa_norm(term) = fa_norm($1))`, in.Term).Scan(&taken); err != nil {
+		return 0, err
+	}
+	if taken {
+		return 0, ErrDuplicate
+	}
 	var id int64
 	err = tx.QueryRow(ctx, `INSERT INTO words (term, context, kind, hidden_at, queued_pos)
 		VALUES ($1, $2, $3, now(), (SELECT COALESCE(max(queued_pos), 0) + 1 FROM words))

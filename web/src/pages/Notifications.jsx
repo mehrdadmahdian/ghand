@@ -18,6 +18,10 @@ function Line({ n }) {
       return <>{n.actor ? <Link to={`/u/${n.actor.username}`}>{n.actor.displayName}</Link> : 'کسی'} در <Link to={`/w/${n.wordId}/talk`}>گفت‌وگوی «{n.wordTerm}»</Link> جوابت را داد: {n.detail}</>
     case 'note':
       return <>برای «{word}» شعر یا نقل‌قول تازه آمد: {n.detail}</>
+    case 'review':
+      return n.detail === 'added'
+        ? <>«{word}» که فرستادی بررسی شد و جداگانه منتشر شد.</>
+        : <>«{word}» از قبل در سایت بود؛ پیشنهادهایت به همان واژه اضافه شد.</>
     default:
       return word
   }

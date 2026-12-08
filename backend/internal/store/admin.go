@@ -208,6 +208,7 @@ type Overview struct {
 	NewUsersWeek   int `json:"newUsersWeek"`
 	NewWordsWeek   int `json:"newWordsWeek"`
 	Queued         int `json:"queued"`
+	PendingDupes   int `json:"pendingDupes"`
 }
 
 func (s *Store) Overview(ctx context.Context) (Overview, error) {
@@ -227,6 +228,9 @@ func (s *Store) Overview(ctx context.Context) (Overview, error) {
 		(SELECT count(*) FROM words WHERE created_at > now() - interval '7 days' AND queued_pos IS NULL),
 		(SELECT count(*) FROM words WHERE queued_pos IS NOT NULL)`).
 		Scan(&o.OpenReports, &o.UnreadMessages, &o.Blocked, &o.Hidden, &o.Subscribers, &o.NewUsersWeek, &o.NewWordsWeek, &o.Queued)
+	if err == nil {
+		o.PendingDupes, err = s.PendingDupes(ctx)
+	}
 	return o, err
 }
 

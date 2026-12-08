@@ -179,6 +179,10 @@ func (s *Server) handleCreateWord(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "این طرح در فهرست نیست")
 		return
 	}
+	if s.holdDuplicate(w, r, store.DupeInput{UserID: currentUser(r).ID, Term: term, Context: ctxText, Kind: req.Kind,
+		CardColor: req.CardColor, CardPattern: req.CardPattern, Suggestions: alts}) {
+		return
+	}
 	id, err := s.st.CreateWord(r.Context(), currentUser(r).ID, term, ctxText, req.Kind, req.CardColor, req.CardPattern, alts)
 	if errors.Is(err, store.ErrDuplicate) {
 		writeJSON(w, 409, map[string]any{"error": "این واژه قبلاً به رأی گذاشته شده", "id": id})
