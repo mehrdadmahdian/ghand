@@ -10,12 +10,13 @@ type Category struct {
 	Count int    `json:"count,omitempty"` // visible, published words in it
 }
 
-// Categories lists every category in display order with its word count.
-func (s *Store) Categories(ctx context.Context) ([]Category, error) {
+// Categories lists every category in display order with its word count
+// (18+ words count only for viewers who see them).
+func (s *Store) Categories(ctx context.Context, showAdult bool) ([]Category, error) {
 	rows, err := s.DB.Query(ctx, `
 SELECT c.id, c.slug, c.name,
        (SELECT count(*) FROM word_categories wc JOIN words w ON w.id = wc.word_id
-        WHERE wc.category_id = c.id AND w.hidden_at IS NULL AND w.queued_pos IS NULL)::int
+        WHERE wc.category_id = c.id AND w.hidden_at IS NULL AND w.queued_pos IS NULL`+adultFilter(showAdult)+`)::int
 FROM categories c ORDER BY c.position, c.id`)
 	if err != nil {
 		return nil, err

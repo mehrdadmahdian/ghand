@@ -337,10 +337,14 @@ func (s *Server) handleOGImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	word, err := s.st.GetWord(r.Context(), id, 0, false)
+	if err == nil && word.Adult {
+		err = store.ErrNotFound // no picture of an 18+ word for link previews
+	}
 	if err != nil {
 		s.done(w, err)
 		return
 	}
+	s.hideAdultSuggestions(r, word)
 	// Same inputs → same picture, so crawlers and browsers can revalidate cheaply.
 	top := ""
 	if word.Top != nil {

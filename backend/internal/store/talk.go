@@ -138,7 +138,8 @@ func (s *Store) OnNewComment(ctx context.Context, wordID, commentID, actorID int
 
 // ---- notes: poem lines, quotes, usage ----
 
-var NoteKinds = map[string]bool{"poem": true, "quote": true, "usage": true}
+// "link" points at an earlier discussion elsewhere (URL set, body = what was concluded).
+var NoteKinds = map[string]bool{"poem": true, "quote": true, "usage": true, "link": true}
 
 type Note struct {
 	ID        int64      `json:"id"`
@@ -146,6 +147,7 @@ type Note struct {
 	Kind      string     `json:"kind"`
 	Body      string     `json:"body"`
 	Source    string     `json:"source"`
+	URL       string     `json:"url"`
 	Author    *Author    `json:"author"`
 	CreatedAt time.Time  `json:"createdAt"`
 	EditedAt  *time.Time `json:"editedAt"`
@@ -155,7 +157,7 @@ type Note struct {
 }
 
 func (s *Store) Notes(ctx context.Context, wordID, viewerID int64) ([]Note, error) {
-	rows, err := s.DB.Query(ctx, `SELECT n.id, n.word_id, n.kind, n.body, n.source, u.username, u.display_name, u.avatar_url,
+	rows, err := s.DB.Query(ctx, `SELECT n.id, n.word_id, n.kind, n.body, n.source, n.url, u.username, u.display_name, u.avatar_url,
 		n.created_at, n.edited_at, n.user_id IS NOT NULL AND n.user_id=$2,
 		(SELECT count(*) FROM note_votes v WHERE v.note_id=n.id)::int AS up,
 		EXISTS (SELECT 1 FROM note_votes v WHERE v.note_id=n.id AND v.user_id=$2)
@@ -169,7 +171,7 @@ func (s *Store) Notes(ctx context.Context, wordID, viewerID int64) ([]Note, erro
 	for rows.Next() {
 		var n Note
 		var un, dn, av *string
-		if err := rows.Scan(&n.ID, &n.WordID, &n.Kind, &n.Body, &n.Source, &un, &dn, &av, &n.CreatedAt, &n.EditedAt, &n.Mine, &n.Up, &n.MyVote); err != nil {
+		if err := rows.Scan(&n.ID, &n.WordID, &n.Kind, &n.Body, &n.Source, &n.URL, &un, &dn, &av, &n.CreatedAt, &n.EditedAt, &n.Mine, &n.Up, &n.MyVote); err != nil {
 			return nil, err
 		}
 		n.Author = author(un, dn, av)
@@ -178,11 +180,11 @@ func (s *Store) Notes(ctx context.Context, wordID, viewerID int64) ([]Note, erro
 	return out, rows.Err()
 }
 
-func (s *Store) CreateNote(ctx context.Context, userID, wordID int64, kind, body, source string) (int64, error) {
+func (s *Store) CreateNote(ctx context.Context, userID, wordID int64, kind, body, source, url string) (int64, error) {
 	var id int64
-	err := s.DB.QueryRow(ctx, `INSERT INTO word_notes (word_id, user_id, kind, body, source)
-		SELECT $1, $2, $3, $4, $5 WHERE EXISTS (SELECT 1 FROM words WHERE id=$1 AND hidden_at IS NULL) RETURNING id`,
-		wordID, userID, kind, body, source).Scan(&id)
+	err := s.DB.QueryRow(ctx, `INSERT INTO word_notes (word_id, user_id, kind, body, source, url)
+		SELECT $1, $2, $3, $4, $5, $6 WHERE EXISTS (SELECT 1 FROM words WHERE id=$1 AND hidden_at IS NULL) RETURNING id`,
+		wordID, userID, kind, body, source, url).Scan(&id)
 	return id, notFound(err)
 }
 
@@ -192,7 +194,7 @@ func (s *Store) noteOwner(ctx context.Context, id int64) (*int64, error) {
 	return owner, notFound(err)
 }
 
-func (s *Store) EditNote(ctx context.Context, id, userID int64, asStaff bool, kind, body, source string) error {
+func (s *Store) EditNote(ctx context.Context, id, userID int64, asStaff bool, kind, body, source, url string) error {
 	owner, err := s.noteOwner(ctx, id)
 	if err != nil {
 		return err
@@ -200,7 +202,7 @@ func (s *Store) EditNote(ctx context.Context, id, userID int64, asStaff bool, ki
 	if !asStaff && (owner == nil || *owner != userID) {
 		return ErrForbidden
 	}
-	return execOne(s.DB.Exec(ctx, `UPDATE word_notes SET kind=$2, body=$3, source=$4, edited_at=now() WHERE id=$1`, id, kind, body, source))
+	return execOne(s.DB.Exec(ctx, `UPDATE word_notes SET kind=$2, body=$3, source=$4, url=$5, edited_at=now() WHERE id=$1`, id, kind, body, source, url))
 }
 
 func (s *Store) DeleteNote(ctx context.Context, id, userID int64, asStaff bool) error {

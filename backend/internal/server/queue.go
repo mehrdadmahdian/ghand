@@ -49,22 +49,47 @@ func CleanQueueInput(in store.QueueInput) (store.QueueInput, error) {
 		}
 	}
 	in.Suggestions = alts
+	var links []store.QueueLink
+	for _, l := range in.Links {
+		l.URL, l.Title, l.Summary = CleanNoteURL(l.URL), cleanText(l.Title), cleanParagraph(l.Summary)
+		if l.URL == "" {
+			return in, errors.New("نشانی یکی از پیوندها درست نیست")
+		}
+		if n := runeLen(l.Summary); n < 1 || n > 600 {
+			return in, errors.New("خلاصه‌ی هر پیوند باید بین ۱ تا ۶۰۰ نویسه باشد")
+		}
+		if runeLen(l.Title) > 120 {
+			return in, errors.New("عنوان هر پیوند حداکثر ۱۲۰ نویسه است")
+		}
+		links = append(links, l)
+		if len(links) == 20 {
+			break
+		}
+	}
+	in.Links = links
 	return in, nil
 }
 
 // ImportQueue adds many words; duplicates and invalid rows are skipped.
-func ImportQueue(ctx context.Context, st *store.Store, items []store.QueueInput) (added int, skipped []string, err error) {
+// With publishNow they go live at once instead of waiting in the queue.
+func ImportQueue(ctx context.Context, st *store.Store, items []store.QueueInput, publishNow bool) (added int, skipped []string, err error) {
 	for _, it := range items {
 		c, verr := CleanQueueInput(it)
 		if verr != nil {
 			skipped = append(skipped, fmt.Sprintf("%s (%s)", it.Term, verr))
 			continue
 		}
-		if _, err := st.QueueWord(ctx, c); errors.Is(err, store.ErrDuplicate) {
+		id, err := st.QueueWord(ctx, c)
+		if errors.Is(err, store.ErrDuplicate) {
 			skipped = append(skipped, c.Term+" (تکراری)")
 			continue
 		} else if err != nil {
 			return added, skipped, err
+		}
+		if publishNow {
+			if err := st.PublishQueued(ctx, id); err != nil {
+				return added, skipped, err
+			}
 		}
 		added++
 	}
@@ -160,7 +185,7 @@ func (s *Server) handleAdminQueueAdd(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "بین ۱ تا ۵۰۰ واژه")
 		return
 	}
-	added, skipped, err := ImportQueue(r.Context(), s.st, req.Words)
+	added, skipped, err := ImportQueue(r.Context(), s.st, req.Words, false)
 	if err != nil {
 		s.internal(w, err)
 		return

@@ -136,9 +136,12 @@ func main() {
 		}
 		return
 	}
-	// Operator command: api queue-import <file.json> (array of {term, kind, context, suggestions})
-	if len(os.Args) == 3 && os.Args[1] == "queue-import" {
-		raw, err := os.ReadFile(os.Args[2])
+	// Operator command: api queue-import [--now] <file.json>
+	// (array of {term, kind, context, suggestions, links: [{url, title, summary}]}).
+	// --now publishes the words at once instead of queueing them.
+	if len(os.Args) >= 3 && os.Args[1] == "queue-import" {
+		now := len(os.Args) == 4 && os.Args[2] == "--now"
+		raw, err := os.ReadFile(os.Args[len(os.Args)-1])
 		var items []store.QueueInput
 		if err == nil {
 			err = json.Unmarshal(raw, &items)
@@ -147,7 +150,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, "queue-import: %v\n", err)
 			os.Exit(1)
 		}
-		added, skipped, err := server.ImportQueue(ctx, st, items)
+		added, skipped, err := server.ImportQueue(ctx, st, items, now)
 		for _, sk := range skipped {
 			fmt.Println("skipped:", sk)
 		}

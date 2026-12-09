@@ -12,7 +12,7 @@ import (
 var slugRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,29}$`)
 
 func (s *Server) handleCategories(w http.ResponseWriter, r *http.Request) {
-	cats, err := s.st.Categories(r.Context())
+	cats, err := s.st.Categories(r.Context(), seesAdult(r))
 	if err != nil {
 		s.internal(w, err)
 		return
