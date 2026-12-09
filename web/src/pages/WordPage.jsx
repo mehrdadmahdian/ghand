@@ -104,6 +104,7 @@ export default function WordPage() {
   const [editing, setEditing] = useState(null) // suggestion being edited (author or staff)
   const [editWord, setEditWord] = useState(null) // the word being edited by its author
   const [followBusy, setFollowBusy] = useState(false)
+  const [catEdit, setCatEdit] = useState(null) // {all, picked:Set} while staff pick categories
 
   const load = () => api.word(id).then(setWord).catch((e) => setError(e.message))
   useEffect(() => { setWord(null); load() }, [id, user?.id])
@@ -243,6 +244,29 @@ export default function WordPage() {
   const notes = (word.notes || []).filter((n) => n.kind !== 'link')
   const links = (word.notes || []).filter((n) => n.kind === 'link')
 
+  async function openCats() {
+    try {
+      const d = await api.categories()
+      setCatEdit({ all: d.categories, picked: new Set((word.categories || []).map((c) => c.id)) })
+    } catch {
+      // The menu item simply does nothing if the list can't be loaded.
+    }
+  }
+  function toggleCat(id) {
+    const picked = new Set(catEdit.picked)
+    picked.has(id) ? picked.delete(id) : picked.add(id)
+    setCatEdit({ ...catEdit, picked, err: '' })
+  }
+  async function saveCats() {
+    try {
+      await api.admin.setWordCategories(word.id, [...catEdit.picked])
+      setCatEdit(null)
+      load()
+    } catch (e) {
+      setCatEdit({ ...catEdit, err: e.message })
+    }
+  }
+
   return (
     <div className="wp">
       <aside className="wp-side">
@@ -284,6 +308,24 @@ export default function WordPage() {
               {sentence && <p className="wp-context">{sentence}</p>}
             </>
           )}
+          {catEdit ? (
+            <div className="wp-cats-edit">
+              <div className="wp-cats" role="group" aria-label="دسته‌ها">
+                {catEdit.all.map((c) => (
+                  <button key={c.id} className={catEdit.picked.has(c.id) ? 'on' : ''} aria-pressed={catEdit.picked.has(c.id)} onClick={() => toggleCat(c.id)}>{c.name}</button>
+                ))}
+              </div>
+              {catEdit.err && <p className="form-error">{catEdit.err}</p>}
+              <div className="wp-edit-actions">
+                <button className="btn btn-sm btn-primary" onClick={saveCats}>ذخیره</button>
+                <button className="btn btn-sm btn-ghost" onClick={() => setCatEdit(null)}>انصراف</button>
+              </div>
+            </div>
+          ) : word.categories?.length > 0 && (
+            <p className="wp-cats">
+              {word.categories.map((c) => <Link key={c.id} to={`/?cat=${c.slug}`}>{c.name}</Link>)}
+            </p>
+          )}
           <p className="wp-meta">
             <span title="پیشنهاد"><Icon d={Ico.sugg} />{faNum(suggestions.length)}</span>
             <span title="رأی"><Icon d={Ico.vote} />{faNum(totalVotes)}</span>
@@ -308,6 +350,7 @@ export default function WordPage() {
                 {(ownWord || modWords) && !editWord && (
                   <button onClick={() => setEditWord({ term: word.term, kind: word.kind, context: word.context || '' })}>ویرایش واژه</button>
                 )}
+                {modWords && !catEdit && <button onClick={openCats}>دسته‌ها</button>}
                 {!ownWord && <button onClick={() => setReporting({})}>گزارش واژه</button>}
                 {modWords && <button onClick={toggleHidden}>{word.hidden ? 'نمایش دوباره' : 'پنهان کن'}</button>}
                 {modWords && <button onClick={() => api.admin.setWordAdult(word.id, !word.adult).then(load)}>{word.adult ? 'برداشتن ۱۸+' : '۱۸+ کن'}</button>}
