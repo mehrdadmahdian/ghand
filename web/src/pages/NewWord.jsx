@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
-import { colorOf, patternOf, StylePicker } from '../components/share'
 
 export default function NewWord() {
   const { user } = useAuth()
@@ -12,15 +11,10 @@ export default function NewWord() {
   // equivalent exists. The word starts as a plain one; staff or the author
   // can mark it «هیچ معادلی ندارد» later.
   const kind = 'find'
-  const [context, setContext] = useState('')
-  const [alts, setAlts] = useState(['', '', ''])
+  const [suggestion, setSuggestion] = useState('')
   const [err, setErr] = useState('')
   const [dupId, setDupId] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [color, setColor] = useState(colorOf('paper'))
-  const [pattern, setPattern] = useState(patternOf('none'))
-  // Untouched = no look saved, so the card opens with a library picture.
-  const [styled, setStyled] = useState(false)
   // Words already on the site that look like what is being typed.
   const [similar, setSimilar] = useState([])
   // Set when the word was already here and went to staff for a check.
@@ -50,9 +44,12 @@ export default function NewWord() {
     e.preventDefault()
     setErr('')
     setDupId(null)
+    if (!suggestion.trim()) return setErr('یک معادل فارسی پیشنهاد بده.')
     setBusy(true)
     try {
-      const res = await api.createWord({ term, kind, context, cardColor: styled ? color.key : '', cardPattern: styled ? pattern.key : '', suggestions: alts.filter((a) => a.trim()) })
+      // Only the word and one suggestion. The example sentence and the card look
+      // can be added later on the word page.
+      const res = await api.createWord({ term, kind, context: '', cardColor: '', cardPattern: '', suggestions: [suggestion] })
       if (res.review) setHeld(res)
       else nav(`/w/${res.id}`)
     } catch (e) {
@@ -108,32 +105,15 @@ export default function NewWord() {
         )}
 
         <label className="field">
-          <span>جمله‌ی نمونه</span>
-          <textarea className="input" value={context} onChange={(e) => setContext(e.target.value)} placeholder="جمله‌ای که این واژه در آن به کار رفته" maxLength={500} rows={3} />
+          <span>معادل فارسی پیشنهادی تو</span>
+          <input className="input" value={suggestion} onChange={(e) => setSuggestion(e.target.value)} maxLength={60} required placeholder="یک واژه یا یک عبارت" />
         </label>
-        <div className="field">
-          <span>پیشنهاد تو (اختیاری)</span>
-          <div className="alts">
-            {alts.map((a, i) => (
-              <input key={i} className="input" value={a} maxLength={60} placeholder={['دیدگاه', 'نظر', 'نظر خود را نوشتن'][i]}
-                onChange={(e) => setAlts((xs) => xs.map((x, j) => (j === i ? e.target.value : x)))} />
-            ))}
-          </div>
-        </div>
-        <div className="field">
-          <span>طرح کارت هم‌رسانی</span>
-          <p className="muted small">پیش‌فرض کارتی که دیگران برای هم‌رسانی این واژه می‌سازند. بعداً هم عوض می‌شود.</p>
-          <div className="new-style">
-            <StylePicker color={color} pattern={pattern} dimmed={!styled} caption={styled ? undefined : 'تا رنگی انتخاب نکنی، کارت با یکی از تصویرها ساخته می‌شود.'}
-              onColor={(c) => { setStyled(true); setColor(c) }} onPattern={(p) => { setStyled(true); setPattern(p) }} />
-          </div>
-        </div>
         {err && (
           <p className="form-error">
             {err} {dupId && <Link to={`/w/${dupId}`}>دیدن آن</Link>}
           </p>
         )}
-        <button className="btn btn-primary" disabled={busy || !term.trim()}>{busy ? '…' : 'ثبت'}</button>
+        <button className="btn btn-primary" disabled={busy || !term.trim() || !suggestion.trim()}>{busy ? '…' : 'ثبت'}</button>
       </form>
     </div>
   )
