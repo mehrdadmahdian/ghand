@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api, cardImageURL, faNum } from '../api'
 import { loadLibrary } from '../components/share'
+import { useDialog } from '../components/dialog'
 
 // The share-card picture library: upload, tag, order, hide and delete.
 // Uploads are checked and re-encoded on the server (EXIF and GPS dropped).
@@ -148,15 +149,11 @@ function Editor({ img, cats, onClose, onSave, onDelete }) {
     e.preventDefault()
     onSave({ title: f.title, category: f.category, tags: f.tags.split(/[,،]/), tone: f.tone, focusX: f.focusX, focusY: f.focusY, veil: Number(f.veil), inset: Number(f.inset) })
   }
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
-  }, [onClose])
+  const dialogRef = useRef(null)
+  useDialog(dialogRef, onClose)
   return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
-      <form className="sheet lib-editor" onClick={(e) => e.stopPropagation()} onSubmit={save} role="dialog" aria-modal="true" aria-label="ویرایش تصویر">
+      <form ref={dialogRef} tabIndex={-1} className="sheet lib-editor" onClick={(e) => e.stopPropagation()} onSubmit={save} role="dialog" aria-modal="true" aria-label="ویرایش تصویر">
         <div className="sheet-head">
           <h2>ویرایش تصویر</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="بستن">✕</button>

@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useDialog } from './dialog'
 import { api, faNum, KINDS } from '../api'
 import { useAuth } from '../auth'
 import { setPendingVote } from '../pending'
@@ -327,15 +328,11 @@ export function SubscribeBox({ compact }) {
 
 // Simple modal shell used by the report dialog.
 export function Modal({ title, onClose, children }) {
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
-  }, [onClose])
+  const ref = useRef(null)
+  useDialog(ref, onClose)
   return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet sheet-sm" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div ref={ref} tabIndex={-1} className="sheet sheet-sm" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" aria-hidden />
         <div className="sheet-head">
           <h2>{title}</h2>
