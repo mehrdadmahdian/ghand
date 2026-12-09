@@ -110,6 +110,7 @@ export const api = {
     resolve: (id, action) => request('POST', `/admin/reports/${id}/resolve`, { action }),
     users: (q = '', filter = '') => request('GET', `/admin/users?q=${encodeURIComponent(q)}&filter=${filter}`),
     block: (id, blocked) => request('POST', `/admin/users/${id}/block`, { blocked }),
+    flagUser: (id, flagged, note = '') => request('PUT', `/admin/users/${id}/flag`, { flagged, note }),
     signOut: (id) => request('POST', `/admin/users/${id}/signout`),
     editUser: (id, b) => request('PATCH', `/admin/users/${id}`, b),
     wipeVotes: (id) => request('DELETE', `/admin/users/${id}/votes`),

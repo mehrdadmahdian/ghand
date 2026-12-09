@@ -136,6 +136,7 @@ func (s *Server) Handler() http.Handler {
 
 	mux.Handle("GET /api/admin/users", perm("users.view", s.handleAdminUsers))
 	mux.Handle("POST /api/admin/users/{id}/block", perm("users.manage", s.handleAdminBlock))
+	mux.Handle("PUT /api/admin/users/{id}/flag", perm("users.manage", s.handleAdminFlagUser))
 	mux.Handle("POST /api/admin/users/{id}/signout", perm("users.manage", s.handleAdminSignOut))
 	mux.Handle("PATCH /api/admin/users/{id}", perm("users.manage", s.handleAdminEditUser))
 	mux.Handle("DELETE /api/admin/users/{id}/votes", perm("users.manage", s.handleAdminWipeVotes))
