@@ -5,6 +5,7 @@ import { useAuth } from '../auth'
 import { AuthorChip, Modal, UpButton, VoteButton } from '../components/ui'
 import { AdultGate, AdultHiddenLine } from '../components/adult'
 import { ShareSheet } from '../components/share'
+import { takePendingVote } from '../pending'
 import { TalkThread } from './Talk'
 
 // A small "more" menu so rarely used actions don't crowd the page.
@@ -111,6 +112,13 @@ export default function WordPage() {
 
   const load = () => api.word(id).then(setWord).catch((e) => setError(e.message))
   useEffect(() => { setWord(null); load() }, [id, user?.id])
+  // A vote tried as a guest is cast now that the person has signed in (launch item 5).
+  useEffect(() => {
+    if (!user?.emailVerified) return
+    const p = takePendingVote(window.location.pathname)
+    if (!p) return
+    api.vote(p.suggestionId, p.value).then(load).catch(() => {})
+  }, [user?.id])
 
   if (error) return <div className="empty">{error} <Link to="/">بازگشت به صفحه‌ی اصلی</Link></div>
   if (!word) return <div className="card skeleton tall" />
