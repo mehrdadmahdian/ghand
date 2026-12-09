@@ -15,6 +15,7 @@ const TABS = [
   { key: 'users', label: 'کاربرها', perm: 'users.view' },
   { key: 'words', label: 'واژه‌ها', perm: 'words.moderate' },
   { key: 'dupes', label: 'تکراری‌ها', perm: 'words.moderate' },
+  { key: 'cats', label: 'دسته‌ها', perm: 'words.moderate' },
   { key: 'messages', label: 'پیام‌ها', perm: 'messages.read' },
   { key: 'images', label: 'تصویرهای کارت', perm: 'images.manage' },
   { key: 'roles', label: 'نقش‌ها', super: true },
@@ -327,6 +328,75 @@ function Words() {
   )
 }
 
+// The category list. Words are put into categories from each word's page.
+function CategoryRow({ c, act }) {
+  const [edit, setEdit] = useState(null)
+  async function save(e) {
+    e.preventDefault()
+    await act(null, () => api.admin.updateCategory(c.id, edit), `«${edit.name}» ذخیره شد.`)
+    setEdit(null)
+  }
+  return (
+    <div className="card admin-row">
+      {edit ? (
+        <form className="admin-edit admin-cats" onSubmit={save}>
+          <div className="admin-edit-row">
+            <input className="input" value={edit.name} maxLength={40} required onChange={(e) => setEdit({ ...edit, name: e.target.value })} aria-label="نام" />
+            <input className="input" dir="ltr" value={edit.slug} maxLength={30} required pattern="[a-z0-9][a-z0-9\-]*" onChange={(e) => setEdit({ ...edit, slug: e.target.value })} aria-label="نشانی" />
+          </div>
+          <div className="admin-row-actions">
+            <button className="btn btn-sm btn-primary">ذخیره</button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setEdit(null)}>انصراف</button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <div className="admin-row-main">
+            <div className="admin-row-title">
+              <Link to={`/?cat=${c.slug}`} className="strong-link">{c.name}</Link>
+              <span className="muted small" dir="ltr">{c.slug}</span>
+            </div>
+            <p className="muted small">{faNum(c.count || 0)} واژه</p>
+          </div>
+          <div className="admin-row-actions">
+            <button className="btn btn-sm btn-ghost" onClick={() => setEdit({ name: c.name, slug: c.slug })}>ویرایش</button>
+            <button className="btn btn-sm btn-danger" onClick={() => act(`دسته‌ی «${c.name}» حذف شود؟ واژه‌ها سر جایشان می‌مانند.`, () => api.admin.deleteCategory(c.id), 'حذف شد.')}>حذف</button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Categories() {
+  const [data, reload, err] = useLoad(api.categories, [])
+  const [act, msg] = useAct(reload)
+  const [form, setForm] = useState({ name: '', slug: '' })
+  async function add(e) {
+    e.preventDefault()
+    await act(null, () => api.admin.createCategory(form), `«${form.name}» ساخته شد.`)
+    setForm({ name: '', slug: '' })
+  }
+  return (
+    <>
+      <form className="card admin-edit admin-cats" onSubmit={add}>
+        <div className="admin-edit-row">
+          <input className="input" value={form.name} maxLength={40} required placeholder="نام دسته" onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label="نام دسته" />
+          <input className="input" dir="ltr" value={form.slug} maxLength={30} required pattern="[a-z0-9][a-z0-9\-]*" placeholder="medicine" onChange={(e) => setForm({ ...form, slug: e.target.value.toLowerCase() })} aria-label="نشانی لاتین" />
+          <button className="btn btn-sm btn-primary">افزودن</button>
+        </div>
+      </form>
+      {msg && <p className="queue-msg">{msg}</p>}
+      {err && <p className="form-error">{err}</p>}
+      {!data ? <div className="card skeleton" /> : (
+        <div className="admin-list">
+          {data.categories.map((c) => <CategoryRow key={c.id} c={c} act={act} />)}
+        </div>
+      )}
+    </>
+  )
+}
+
 function Roles() {
   const [data, reload, err] = useLoad(api.admin.roles, [])
   const [act, msg] = useAct(reload)
@@ -411,6 +481,7 @@ const LOG_LABELS = {
   'role.create': 'نقش ساخت', 'role.update': 'نقش را ویرایش کرد', 'role.delete': 'نقش را حذف کرد',
   'queue.publish': 'از صف منتشر کرد', 'queue.front': 'در صف جلو انداخت', 'queue.remove': 'از صف برداشت',
   'queue.add': 'به صف اضافه کرد', 'image.upload': 'تصویر کارت اضافه کرد', 'image.edit': 'تصویر کارت را ویرایش کرد', 'image.order': 'ترتیب تصویرهای کارت را عوض کرد', 'image.delete': 'تصویر کارت را پاک کرد', 'queue.pace': 'تعداد انتشار روزانه را عوض کرد', 'site.theme': 'طرح رنگی پیش‌فرض را عوض کرد',
+  'category.create': 'دسته ساخت', 'category.edit': 'دسته را ویرایش کرد', 'category.delete': 'دسته را حذف کرد', 'word.categories': 'دسته‌های واژه را عوض کرد',
 }
 
 const faId = (n) => new Intl.NumberFormat('fa-IR', { useGrouping: false }).format(n)
@@ -420,7 +491,7 @@ function Log() {
   const target = (e) => {
     if (!e.targetId) return null
     if (e.targetType === 'word') return <Link to={`/w/${e.targetId}`}>واژه‌ی {faId(e.targetId)}</Link>
-    return <span>{{ user: 'کاربر', suggestion: 'پیشنهاد', report: 'گزارش', role: 'نقش', comment: 'نوشته', note: 'شعر/نقل‌قول', image: 'تصویر' }[e.targetType] || e.targetType} {faId(e.targetId)}</span>
+    return <span>{{ user: 'کاربر', suggestion: 'پیشنهاد', report: 'گزارش', role: 'نقش', comment: 'نوشته', note: 'شعر/نقل‌قول', image: 'تصویر', category: 'دسته' }[e.targetType] || e.targetType} {faId(e.targetId)}</span>
   }
   return (
     <>
@@ -587,7 +658,7 @@ export default function Admin() {
   if (user === undefined) return null
   if (!user?.isAdmin) return <div className="empty">این صفحه پیدا نشد.</div>
   const tabs = TABS.filter((t) => (t.super ? user.isSuperAdmin : !t.perm || can(user, t.perm)))
-  const Panel = { overview: Overview, queue: Queue, reports: Reports, users: Users, words: Words, dupes: AdminDupes, messages: Messages, images: AdminImages, roles: Roles, look: Look, log: Log }[tab]
+  const Panel = { overview: Overview, queue: Queue, reports: Reports, users: Users, words: Words, dupes: AdminDupes, cats: Categories, messages: Messages, images: AdminImages, roles: Roles, look: Look, log: Log }[tab]
   return (
     <div className="admin">
       <h1 className="page-title">مدیریت</h1>

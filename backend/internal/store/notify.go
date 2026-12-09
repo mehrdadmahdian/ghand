@@ -171,20 +171,18 @@ func (s *Store) OnVote(ctx context.Context, suggestionID, voterID int64, value i
 	var leadText string
 	var leadScore int
 	var prev *int64
-	err = s.DB.QueryRow(ctx, `SELECT w.lead_id, t.id, t.text, t.score FROM words w
-		LEFT JOIN LATERAL (
-			SELECT s.id, s.text, COALESCE(SUM(v.value),0)::int AS score
-			FROM suggestions s LEFT JOIN votes v ON v.suggestion_id=s.id
-			WHERE s.word_id=w.id GROUP BY s.id
-			ORDER BY score DESC, s.is_official DESC, s.created_at ASC LIMIT 1) t ON TRUE
-		WHERE w.id=$1`, wordID).Scan(&prev, &leadID, &leadText, &leadScore)
+	// Each sense has its own leader.
+	var senseID int64
+	err = s.DB.QueryRow(ctx, `SELECT ws.id, ws.lead_id, t.id, t.text, t.score FROM word_senses ws
+		LEFT JOIN LATERAL (`+senseLeader+`) t ON TRUE
+		WHERE ws.id = (SELECT sense_id FROM suggestions WHERE id=$1)`, suggestionID).Scan(&senseID, &prev, &leadID, &leadText, &leadScore)
 	if err != nil || leadID == nil || leadScore <= 0 {
 		return nil
 	}
 	if prev != nil && *prev == *leadID {
 		return nil
 	}
-	if _, err := s.DB.Exec(ctx, `UPDATE words SET lead_id=$2 WHERE id=$1`, wordID, *leadID); err != nil {
+	if _, err := s.DB.Exec(ctx, `UPDATE word_senses SET lead_id=$2 WHERE id=$1`, senseID, *leadID); err != nil {
 		return err
 	}
 	if prev == nil {

@@ -90,7 +90,11 @@ func (s *Server) handleListWords(w http.ResponseWriter, r *http.Request) {
 	if filter != "empty" && filter != "noneed" {
 		filter = ""
 	}
-	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: sort, Query: query, Limit: limit, Offset: offset, Kind: kind, Filter: filter, ShowAdult: seesAdult(r)})
+	cat := strings.ToLower(q.Get("cat"))
+	if !slugRe.MatchString(cat) {
+		cat = ""
+	}
+	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: sort, Query: query, Limit: limit, Offset: offset, Kind: kind, Filter: filter, ShowAdult: seesAdult(r), Category: cat})
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -205,6 +209,7 @@ type createSuggestionReq struct {
 	Text    string `json:"text"`
 	Note    string `json:"note"`
 	Example string `json:"example"`
+	SenseID int64  `json:"senseId"` // 0: the main sense
 }
 
 func (s *Server) handleCreateSuggestion(w http.ResponseWriter, r *http.Request) {
@@ -230,10 +235,10 @@ func (s *Server) handleCreateSuggestion(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, 400, "توضیح حداکثر ۳۰۰ نویسه است")
 		return
 	}
-	id, err := s.st.CreateSuggestion(r.Context(), currentUser(r).ID, wordID, text, note, example)
+	id, err := s.st.CreateSuggestion(r.Context(), currentUser(r).ID, wordID, req.SenseID, text, note, example)
 	switch {
 	case errors.Is(err, store.ErrDuplicate):
-		writeErr(w, 409, "این پیشنهاد قبلاً ثبت شده؛ به آن رأی بدهید")
+		writeErr(w, 409, "این پیشنهاد برای همین معنی قبلاً ثبت شده؛ به آن رأی بدهید")
 	case isNotFound(err):
 		writeErr(w, 404, "این واژه پیدا نشد")
 	case err != nil:
@@ -395,12 +400,13 @@ func (s *Server) handleNoNeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		Value bool `json:"value"`
+		Value   bool  `json:"value"`
+		SenseID int64 `json:"senseId"` // 0: the main sense
 	}
 	if !readJSON(w, r, &req) {
 		return
 	}
-	votes, leads, err := s.st.VoteNoNeed(r.Context(), id, currentUser(r).ID, req.Value)
+	votes, leads, err := s.st.VoteNoNeed(r.Context(), id, req.SenseID, currentUser(r).ID, req.Value)
 	if err != nil {
 		s.done(w, err)
 		return

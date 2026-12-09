@@ -114,7 +114,11 @@ func (s *Server) Handler() http.Handler {
 
 	// Owner (or staff) picks the share-card look.
 	mux.Handle("PUT /api/words/{id}/no-need", s.requireUser(s.limit(s.postLimit, s.handleNoNeed)))
+	mux.Handle("POST /api/words/{id}/senses", s.requireUser(s.limit(s.postLimit, s.handleAddSense)))
+	mux.Handle("PATCH /api/senses/{id}", s.requireUser(s.limit(s.postLimit, s.handleEditSense)))
+	mux.Handle("DELETE /api/senses/{id}", s.requireUser(s.limit(s.postLimit, s.handleDeleteSense)))
 	mux.Handle("PUT /api/words/{id}/card", s.requireUser(s.limit(s.postLimit, s.handleCardStyle)))
+	mux.HandleFunc("GET /api/categories", s.handleCategories)
 	mux.HandleFunc("GET /api/card-images", s.handleCardImages)
 	mux.HandleFunc("GET /api/card-images/{file}", s.handleCardImageFile)
 
@@ -136,6 +140,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/admin/words/{id}/hide", perm("words.moderate", s.handleAdminHideWord))
 	mux.Handle("PATCH /api/admin/words/{id}", perm("words.moderate", s.handleAdminEditWord))
 	mux.Handle("DELETE /api/admin/words/{id}", perm("words.moderate", s.handleAdminDeleteWord))
+	mux.Handle("PUT /api/admin/words/{id}/categories", perm("words.moderate", s.handleAdminWordCategories))
+	mux.Handle("POST /api/admin/categories", perm("words.moderate", s.handleAdminCreateCategory))
+	mux.Handle("PATCH /api/admin/categories/{id}", perm("words.moderate", s.handleAdminUpdateCategory))
+	mux.Handle("DELETE /api/admin/categories/{id}", perm("words.moderate", s.handleAdminDeleteCategory))
 	mux.Handle("DELETE /api/admin/suggestions/{id}", perm("suggestions.moderate", s.handleAdminDeleteSuggestion))
 	mux.Handle("PATCH /api/admin/suggestions/{id}", perm("suggestions.moderate", s.handleAdminEditSuggestion))
 	mux.Handle("GET /api/admin/dupes", perm("words.moderate", s.handleAdminDupes))
