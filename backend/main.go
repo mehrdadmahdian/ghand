@@ -136,6 +136,19 @@ func main() {
 		}
 		return
 	}
+	// Operator command: api card-images-builtin
+	// Adds the built-in pictures (backend/cardbg) to the library again, even if
+	// the library already has pictures. They are added automatically to an
+	// empty library on first start.
+	if len(os.Args) == 2 && os.Args[1] == "card-images-builtin" {
+		n, err := server.SeedBuiltinCardImages(ctx, st, cfg.ImageDir, true)
+		fmt.Printf("added %d pictures\n", n)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "card-images-builtin: %v\n", err)
+			os.Exit(1)
+		}
+		return
+	}
 	// Operator command: api queue-import [--now] <file.json>
 	// (array of {term, kind, context, suggestions, links: [{url, title, summary}]}).
 	// --now publishes the words at once instead of queueing them.
@@ -170,6 +183,13 @@ func main() {
 	}
 	api := server.New(cfg, st)
 	go api.RunDigest(ctx, digestEvery)
+	go func() {
+		if n, err := server.SeedBuiltinCardImages(ctx, st, cfg.ImageDir, false); err != nil {
+			slog.Error("built-in card pictures", "err", err)
+		} else if n > 0 {
+			slog.Info("added built-in card pictures", "count", n)
+		}
+	}()
 	go api.RunPublisher(ctx)
 	go api.RunNotifyMail(ctx)
 

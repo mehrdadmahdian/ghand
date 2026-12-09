@@ -83,17 +83,52 @@ func themeFor(key string) cardTheme {
 	dark := func(bg, accent string) cardTheme {
 		return cardTheme{bg: rgb(bg, 255), fg: rgb("#f7f3ea", 255), soft: rgb("#d9d2c4", 255), accent: rgb(accent, 255), mark: rgb("#f2ede3", 255), markFg: rgb(bg, 255)}
 	}
+	if hexColorRe.MatchString(key) {
+		c := rgb(key, 255)
+		if 0.2126*float64(c.R)+0.7152*float64(c.G)+0.0722*float64(c.B) < 150 {
+			return dark(key, "#e28060")
+		}
+		return light(key)
+	}
 	switch key {
 	case "kahgel":
 		return light("#cdb894")
+	case "white":
+		return light("#ffffff")
+	case "stone":
+		return light("#d8d6d0")
+	case "saffron":
+		t := light("#e3a72f")
+		t.accent = rgb("#1c1a16", 255)
+		return t
+	case "gold":
+		return light("#e2c46b")
+	case "pistachio":
+		return light("#bfd48a")
+	case "sky":
+		return light("#a9cbe3")
+	case "rose":
+		return light("#e9bdb5")
 	case "ink":
 		return dark("#1c1a16", "#b8432a")
 	case "red":
 		return dark("#b8432a", "#1c1a16")
+	case "orange":
+		return dark("#d0612a", "#1c1a16")
 	case "lapis":
 		return dark("#203048", "#e28060")
 	case "olive":
 		return dark("#4a5436", "#e28060")
+	case "pomegranate":
+		return dark("#8c1f2e", "#e28060")
+	case "cobalt":
+		return dark("#1f4aa8", "#e28060")
+	case "turquoise":
+		return dark("#1e7f7a", "#e28060")
+	case "forest":
+		return dark("#0f3d1f", "#e28060")
+	case "walnut":
+		return dark("#5a3a22", "#e28060")
 	}
 	return light("#f2ede3")
 }
@@ -217,6 +252,7 @@ const ogW, ogH = 1200, 630
 
 // ogPhoto is a library picture used as the card's ground.
 type ogPhoto struct {
+	id             int64
 	img            image.Image
 	tone           string // "dark" (light text) or "light"
 	veil           float64
@@ -353,7 +389,7 @@ func (s *Server) handleOGImage(w http.ResponseWriter, r *http.Request) {
 	photo := s.ogPhotoFor(r, word)
 	photoKey := ""
 	if photo != nil {
-		photoKey = fmt.Sprintf("%v|%s|%.3f|%.3f", *word.CardImage, photo.tone, photo.focusX, photo.focusY) + fmt.Sprintf("|%.2f|%.2f", photo.veil, photo.inset)
+		photoKey = fmt.Sprintf("%v|%s|%.3f|%.3f", photo.id, photo.tone, photo.focusX, photo.focusY) + fmt.Sprintf("|%.2f|%.2f", photo.veil, photo.inset)
 	}
 	sum := sha256.Sum256([]byte(fmt.Sprintf("v4|%s|%s|%v|%s|%s|%s", word.Term, top, word.NoNeed, word.CardColor, photoKey, s.cfg.AppOrigin)))
 	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
@@ -374,13 +410,27 @@ func (s *Server) handleOGImage(w http.ResponseWriter, r *http.Request) {
 	w.Write(b)
 }
 
-// ogPhotoFor loads the word's library picture (medium size), if it has one.
+// ogPhotoFor loads the word's library picture (medium size): the one its
+// owner picked, or, for a word whose look was never changed, the same default
+// picture the share sheet opens with (see defaultCardImage in share.jsx).
 func (s *Server) ogPhotoFor(r *http.Request, word *store.Word) *ogPhoto {
-	if word.CardImage == nil || s.cfg.ImageDir == "" {
+	if s.cfg.ImageDir == "" {
 		return nil
 	}
-	ci, err := s.st.CardImageByID(r.Context(), *word.CardImage)
-	if err != nil || ci.Hidden {
+	var ci *store.CardImage
+	if word.CardImage != nil {
+		c, err := s.st.CardImageByID(r.Context(), *word.CardImage)
+		if err != nil || c.Hidden {
+			return nil
+		}
+		ci = c
+	} else if hasDefaultLook(word) {
+		list, err := s.st.ListCardImages(r.Context(), false)
+		if err != nil || len(list) == 0 {
+			return nil
+		}
+		ci = &list[int(word.ID%int64(len(list)))]
+	} else {
 		return nil
 	}
 	f, err := os.Open(s.imagePath(ci.Key, "md"))
@@ -392,5 +442,12 @@ func (s *Server) ogPhotoFor(r *http.Request, word *store.Word) *ogPhoto {
 	if err != nil {
 		return nil
 	}
-	return &ogPhoto{img: img, tone: ci.Tone, focusX: float64(ci.FocusX), focusY: float64(ci.FocusY), veil: float64(ci.Veil), inset: float64(ci.Inset)}
+	return &ogPhoto{id: ci.ID, img: img, tone: ci.Tone, focusX: float64(ci.FocusX), focusY: float64(ci.FocusY), veil: float64(ci.Veil), inset: float64(ci.Inset)}
+}
+
+// hasDefaultLook: no colour or picture was ever saved for the word's share
+// card, so it gets a picture from the library by default. A saved "paper"
+// stays plain paper.
+func hasDefaultLook(w *store.Word) bool {
+	return w.CardImage == nil && w.CardColor == ""
 }

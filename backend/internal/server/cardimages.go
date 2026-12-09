@@ -31,6 +31,7 @@ import (
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 
+	"github.com/ghandeparsi/api/cardbg"
 	"github.com/ghandeparsi/api/internal/store"
 )
 
@@ -454,6 +455,7 @@ type ImportItem struct {
 	FocusX   float32  `json:"focusX"`
 	FocusY   float32  `json:"focusY"`
 	Inset    float32  `json:"inset"`
+	Raw      []byte   `json:"-"` // file bytes; when set, File is only a name
 }
 
 // ImportCardImages adds picture files to the library from the command line,
@@ -468,7 +470,10 @@ func ImportCardImages(ctx context.Context, st *store.Store, dir string, items []
 	s := &Server{cfg: Config{ImageDir: dir}, st: st}
 	added := 0
 	for _, it := range items {
-		raw, err := os.ReadFile(it.File)
+		raw, err := it.Raw, error(nil)
+		if raw == nil {
+			raw, err = os.ReadFile(it.File)
+		}
 		if err == nil && len(raw) > maxImageBytes {
 			err = errors.New("larger than 12 MB")
 		}
@@ -512,4 +517,43 @@ func ImportCardImages(ctx context.Context, st *store.Store, dir string, items []
 		added++
 	}
 	return added, nil
+}
+
+// builtinSeededKey marks that the built-in pictures were added to this
+// database, so pictures staff delete on purpose don't come back on restart.
+const builtinSeededKey = "cardimages.builtin_seeded"
+
+// SeedBuiltinCardImages adds the pictures embedded in the binary (package
+// cardbg) to the library. With force=false it runs once per database and only
+// when the library is empty; force=true (CLI) adds them again regardless.
+func SeedBuiltinCardImages(ctx context.Context, st *store.Store, dir string, force bool) (int, error) {
+	if dir == "" {
+		return 0, nil
+	}
+	if !force {
+		if _, done, err := st.Setting(ctx, builtinSeededKey); err != nil || done {
+			return 0, err
+		}
+		have, err := st.ListCardImages(ctx, true)
+		if err != nil {
+			return 0, err
+		}
+		if len(have) > 0 {
+			return 0, st.SetSetting(ctx, builtinSeededKey, "skipped")
+		}
+	}
+	all, err := cardbg.All()
+	if err != nil {
+		return 0, err
+	}
+	items := make([]ImportItem, 0, len(all))
+	for _, b := range all {
+		items = append(items, ImportItem{File: b.File, Title: b.Title, Category: b.Category, Tags: b.Tags,
+			Tone: b.Tone, Veil: b.Veil, Inset: b.Inset, FocusX: 0.5, FocusY: 0.5, Raw: b.Raw})
+	}
+	n, err := ImportCardImages(ctx, st, dir, items)
+	if err != nil {
+		return n, err
+	}
+	return n, st.SetSetting(ctx, builtinSeededKey, "yes")
 }

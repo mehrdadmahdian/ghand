@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strconv"
 
 	"github.com/ghandeparsi/api/internal/store"
@@ -357,10 +358,17 @@ func (s *Server) handleAdminLog(w http.ResponseWriter, r *http.Request) {
 
 // The choices match web/src/components/share.jsx.
 var (
-	cardColors   = map[string]bool{"": true, "paper": true, "ink": true, "red": true, "lapis": true, "olive": true, "kahgel": true}
+	cardColorKeys = map[string]bool{"": true, "paper": true, "ink": true, "red": true, "lapis": true, "olive": true, "kahgel": true,
+		"white": true, "stone": true, "saffron": true, "gold": true, "pistachio": true, "sky": true, "rose": true,
+		"orange": true, "pomegranate": true, "cobalt": true, "turquoise": true, "forest": true, "walnut": true}
+	hexColorRe   = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 	cardPatterns = map[string]bool{"": true, "none": true, "girih": true, "arches": true, "columns": true, "garden": true, "shamseh": true,
 		"mehrab": true, "azadi": true, "arcs": true, "blocks": true, "grid": true}
 )
+
+// validCardColor: a named colour from the list, or any "#rrggbb" picked with
+// the custom colour button. "" means "never set" (default picture).
+func validCardColor(c string) bool { return cardColorKeys[c] || hexColorRe.MatchString(c) }
 
 // handleCardStyle lets the person who opened a word, or staff who moderate
 // words, choose the colour and pattern its share card uses.
@@ -378,7 +386,7 @@ func (s *Server) handleCardStyle(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	if !cardColors[req.Color] || !cardPatterns[req.Pattern] {
+	if !validCardColor(req.Color) || !cardPatterns[req.Pattern] {
 		writeErr(w, 400, "این طرح در فهرست نیست")
 		return
 	}

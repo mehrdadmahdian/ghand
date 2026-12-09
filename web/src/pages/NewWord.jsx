@@ -19,6 +19,8 @@ export default function NewWord() {
   const [busy, setBusy] = useState(false)
   const [color, setColor] = useState(colorOf('paper'))
   const [pattern, setPattern] = useState(patternOf('none'))
+  // Untouched = no look saved, so the card opens with a library picture.
+  const [styled, setStyled] = useState(false)
   // Words already on the site that look like what is being typed.
   const [similar, setSimilar] = useState([])
   // Set when the word was already here and went to staff for a check.
@@ -50,7 +52,7 @@ export default function NewWord() {
     setDupId(null)
     setBusy(true)
     try {
-      const res = await api.createWord({ term, kind, context, cardColor: color.key, cardPattern: pattern.key, suggestions: alts.filter((a) => a.trim()) })
+      const res = await api.createWord({ term, kind, context, cardColor: styled ? color.key : '', cardPattern: styled ? pattern.key : '', suggestions: alts.filter((a) => a.trim()) })
       if (res.review) setHeld(res)
       else nav(`/w/${res.id}`)
     } catch (e) {
@@ -122,7 +124,8 @@ export default function NewWord() {
           <span>طرح کارت هم‌رسانی</span>
           <p className="muted small">پیش‌فرض کارتی که دیگران برای هم‌رسانی این واژه می‌سازند. بعداً هم عوض می‌شود.</p>
           <div className="new-style">
-            <StylePicker color={color} pattern={pattern} onColor={setColor} onPattern={setPattern} />
+            <StylePicker color={color} pattern={pattern} dimmed={!styled} caption={styled ? undefined : 'تا رنگی انتخاب نکنی، کارت با یکی از تصویرها ساخته می‌شود.'}
+              onColor={(c) => { setStyled(true); setColor(c) }} onPattern={(p) => { setStyled(true); setPattern(p) }} />
           </div>
         </div>
         {err && (
