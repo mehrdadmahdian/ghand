@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
+import { emailProblem, passwordProblem } from '../validate'
 
 // Confirms the address behind a link from the sign-up email.
 export function VerifyEmail() {
@@ -49,8 +50,10 @@ export function ForgotPassword() {
 
   async function submit(e) {
     e.preventDefault()
-    setBusy(true)
     setErr('')
+    const problem = emailProblem(email)
+    if (problem) return setErr(problem)
+    setBusy(true)
     try {
       const d = await api.forgotPassword(email)
       setMsg(d.message)
@@ -67,7 +70,7 @@ export function ForgotPassword() {
       {msg ? (
         <p className="muted center-text">{msg}</p>
       ) : (
-        <form onSubmit={submit} className="form">
+        <form onSubmit={submit} className="form" noValidate>
           <input className="input" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ایمیل حسابت" autoComplete="email" required />
           {err && <p className="form-error">{err}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy ? '…' : 'فرستادن پیوند'}</button>
@@ -89,8 +92,10 @@ export function ResetPassword() {
 
   async function submit(e) {
     e.preventDefault()
-    setBusy(true)
     setErr('')
+    const problem = passwordProblem(password)
+    if (problem) return setErr(problem)
+    setBusy(true)
     try {
       await api.resetPassword(token, password)
       setDone(true)
@@ -112,7 +117,7 @@ export function ResetPassword() {
       ) : !token ? (
         <p className="form-error center-text">پیوند ناقص است. <Link to="/forgot">یک پیوند تازه بگیر</Link>.</p>
       ) : (
-        <form onSubmit={submit} className="form">
+        <form onSubmit={submit} className="form" noValidate>
           <input className="input" type="password" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)}
             placeholder="گذرواژه‌ی تازه (دست‌کم ۸ نویسه)" autoComplete="new-password" minLength={8} maxLength={72} required />
           {err && <p className="form-error">{err} {err.includes('معتبر نیست') && <Link to="/forgot">پیوند تازه</Link>}</p>}

@@ -7,16 +7,24 @@ export class ApiError extends Error {
   }
 }
 
+// Shown when the request never reaches the server (offline, blocked, server down).
+const NETWORK_ERR = 'اتصال به سرور برقرار نشد. اینترنتت را بررسی کن و دوباره تلاش کن.'
+
 async function request(method, path, body) {
-  const res = await fetch(`/api${path}`, {
-    method,
-    credentials: 'same-origin',
-    headers: {
-      'X-Requested-With': 'ghande',
-      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  })
+  let res
+  try {
+    res = await fetch(`/api${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: {
+        'X-Requested-With': 'ghande',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    })
+  } catch {
+    throw new ApiError(0, NETWORK_ERR)
+  }
   if (res.status === 204) return null
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(res.status, data.error || 'خطایی رخ داد', data)
@@ -27,7 +35,12 @@ async function request(method, path, body) {
 async function upload(path, fields) {
   const form = new FormData()
   for (const [k, v] of Object.entries(fields)) form.append(k, v)
-  const res = await fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'ghande' }, body: form })
+  let res
+  try {
+    res = await fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'X-Requested-With': 'ghande' }, body: form })
+  } catch {
+    throw new ApiError(0, NETWORK_ERR)
+  }
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(res.status, data.error || (res.status === 413 ? 'فایل خیلی بزرگ است' : 'خطایی رخ داد'), data)
   return data

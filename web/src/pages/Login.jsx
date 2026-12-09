@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useAuth } from '../auth'
 import { Logo } from '../components/ui'
 import { safeNext } from '../pending'
+import { emailProblem, nameProblem, passwordProblem } from '../validate'
 
 const oauthErrors = {
   state: 'نشست ورود منقضی شد؛ دوباره تلاش کن.',
@@ -31,6 +32,8 @@ export default function Login() {
   async function submit(e) {
     e.preventDefault()
     setErr('')
+    const problem = emailProblem(form.email) || passwordProblem(form.password) || (mode === 'register' && nameProblem(form.displayName))
+    if (problem) return setErr(problem)
     setBusy(true)
     try {
       const d = mode === 'login'
@@ -62,7 +65,7 @@ export default function Login() {
           </>
         )}
 
-        <form onSubmit={submit} className="form">
+        <form onSubmit={submit} className="form" noValidate>
           {mode === 'register' && (
             <input className="input" value={form.displayName} onChange={set('displayName')} placeholder="نام نمایشی" maxLength={40} required />
           )}
