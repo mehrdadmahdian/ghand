@@ -98,6 +98,7 @@ export default function WordPage() {
   const [formErr, setFormErr] = useState('')
   const [sending, setSending] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [sharingPick, setSharingPick] = useState(null)
   const [reporting, setReporting] = useState(null) // report target when open
   const [noteForm, setNoteForm] = useState(null) // {id?, kind, body, source} while adding or editing
   const [linkForm, setLinkForm] = useState(null) // {id?, url, source, body} for an earlier discussion
@@ -501,6 +502,7 @@ export default function WordPage() {
                       {(isAuthor(s.author) || modSugg) && (
                         <button onClick={() => setEditing({ id: s.id, text: s.text, note: s.note || '', example: s.example || '', own: !modSugg, locked: !modSugg && s.up + s.down > 0 })}>ویرایش</button>
                       )}
+                      {isAuthor(s.author) && <button onClick={() => { setSharingPick(s); setSharing(true) }}>ساخت کارت برای این پیشنهاد</button>}
                       {!isAuthor(s.author) && <button onClick={() => setReporting({ suggestion: s })}>گزارش پیشنهاد</button>}
                       {modSugg && <button onClick={() => api.admin.setSuggestionAdult(s.id, !s.adult).then(load)}>{s.adult ? 'برداشتن ۱۸+' : '۱۸+ کن'}</button>}
                       {modSugg && <button onClick={() => toggleOfficial(s)}>{s.isOfficial ? 'برداشتن «اولیه»' : 'پیشنهاد اولیه کن'}</button>}
@@ -638,7 +640,7 @@ export default function WordPage() {
       </section>
 
       {sharing && (
-        <ShareSheet word={multi ? { ...word, context: sense.context, suggestions, noNeed: sense.noNeed, noNeedVotes: sense.noNeedVotes } : word} onClose={() => setSharing(false)}
+        <ShareSheet word={multi ? { ...word, context: sense.context, suggestions, noNeed: sense.noNeed, noNeedVotes: sense.noNeedVotes } : word} pick={sharingPick} onClose={() => { setSharing(false); setSharingPick(null) }}
           onStyleSaved={(cardColor, cardPattern, cardImage) => setWord((w) => ({ ...w, cardColor, cardPattern, cardImage }))} />
       )}
       {reporting && <ReportDialog word={word} target={reporting} onClose={() => setReporting(null)} />}
