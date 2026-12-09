@@ -336,6 +336,9 @@ a.wrow:hover .wrow-alt { color: var(--accent); }
 .note-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .note-source { font-weight: 700; color: var(--ink-2); font-size: .9rem; }
 .note-foot .more { margin-inline-start: auto; }
+.link-title { display: flex; align-items: baseline; gap: 10px; color: var(--ink); font-weight: 700; text-decoration: none; }
+.link-title:hover span:last-child { text-decoration: underline; }
+.link-body { margin: 6px 0 8px; white-space: pre-line; color: var(--ink-2); line-height: 1.9; }
 .wp-talk { margin-top: 32px; padding-top: 14px; border-top: 2px solid var(--rule-strong); }
 .wp-talk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
 .wp-talk-head .section-title { display: flex; align-items: center; gap: 8px; margin: 0; }

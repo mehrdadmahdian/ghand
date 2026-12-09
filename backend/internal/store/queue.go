@@ -14,6 +14,15 @@ type QueueInput struct {
 	Kind        string   `json:"kind"`
 	Context     string   `json:"context"`
 	Suggestions []string `json:"suggestions"`
+	// Earlier discussions elsewhere, stored as the word's "link" notes.
+	Links []QueueLink `json:"links,omitempty"`
+}
+
+// QueueLink is one earlier discussion: where, a title, and what was concluded.
+type QueueLink struct {
+	URL     string `json:"url"`
+	Title   string `json:"title"`
+	Summary string `json:"summary"`
 }
 
 type QueuedWord struct {
@@ -53,6 +62,11 @@ func (s *Store) QueueWord(ctx context.Context, in QueueInput) (int64, error) {
 	}
 	for _, a := range in.Suggestions {
 		if _, err := tx.Exec(ctx, `INSERT INTO suggestions (word_id, text, is_official) VALUES ($1, $2, true) ON CONFLICT DO NOTHING`, id, a); err != nil {
+			return 0, err
+		}
+	}
+	for _, l := range in.Links {
+		if _, err := tx.Exec(ctx, `INSERT INTO word_notes (word_id, kind, body, source, url) VALUES ($1, 'link', $2, $3, $4)`, id, l.Summary, l.Title, l.URL); err != nil {
 			return 0, err
 		}
 	}

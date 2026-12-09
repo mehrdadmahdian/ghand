@@ -97,6 +97,7 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("GET /api/me/notify", s.requireUser(http.HandlerFunc(s.handleGetPrefs)))
 	mux.Handle("PUT /api/me/notify", s.requireUser(s.limit(s.postLimit, s.handleSetPrefs)))
 	mux.Handle("PUT /api/me/theme", s.requireUser(s.limit(s.postLimit, s.handleSetMyTheme)))
+	mux.Handle("PUT /api/adult", s.limit(s.postLimit, s.handleSetAdult))
 
 	// Discussion (its own page) and poems/quotes/usage notes on a word.
 	mux.HandleFunc("GET /api/words/{id}/comments", s.handleComments)
@@ -156,6 +157,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("PUT /api/admin/card-images/order", perm("images.manage", s.handleAdminOrderCardImages))
 	mux.Handle("PATCH /api/admin/card-images/{id}", perm("images.manage", s.handleAdminEditCardImage))
 	mux.Handle("DELETE /api/admin/card-images/{id}", perm("images.manage", s.handleAdminDeleteCardImage))
+
+	// «۱۸+» marks.
+	mux.Handle("PUT /api/admin/words/{id}/adult", perm("words.moderate", s.handleAdminWordAdult))
+	mux.Handle("PUT /api/admin/suggestions/{id}/adult", perm("suggestions.moderate", s.handleAdminSuggestionAdult))
 
 	// Super admin only: roles, who holds them, and the action log.
 	mux.Handle("GET /api/admin/roles", s.requireSuper(s.handleAdminRoles))

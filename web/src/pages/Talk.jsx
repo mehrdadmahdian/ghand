@@ -4,6 +4,7 @@ import { api, can, faNum, timeAgo } from '../api'
 import { useAuth } from '../auth'
 import { Avatar, UpButton } from '../components/ui'
 import { More, ReportDialog } from './WordPage'
+import { AdultGate } from '../components/adult'
 
 // A word's discussion: a thread under the word, and the same thread on its
 // own page. Comments are flat with one level of replies.
@@ -147,6 +148,7 @@ export default function Talk() {
 
   if (error) return <div className="empty">{error} <Link to="/">بازگشت به صفحه‌ی اصلی</Link></div>
   if (!word) return <div className="card skeleton tall" />
+  if (word.gated) return <AdultGate onDone={() => api.word(id).then(setWord)} />
 
   return (
     <div className="narrow-page talk">
