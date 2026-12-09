@@ -83,17 +83,52 @@ func themeFor(key string) cardTheme {
 	dark := func(bg, accent string) cardTheme {
 		return cardTheme{bg: rgb(bg, 255), fg: rgb("#f7f3ea", 255), soft: rgb("#d9d2c4", 255), accent: rgb(accent, 255), mark: rgb("#f2ede3", 255), markFg: rgb(bg, 255)}
 	}
+	if hexColorRe.MatchString(key) {
+		c := rgb(key, 255)
+		if 0.2126*float64(c.R)+0.7152*float64(c.G)+0.0722*float64(c.B) < 150 {
+			return dark(key, "#e28060")
+		}
+		return light(key)
+	}
 	switch key {
 	case "kahgel":
 		return light("#cdb894")
+	case "white":
+		return light("#ffffff")
+	case "stone":
+		return light("#d8d6d0")
+	case "saffron":
+		t := light("#e3a72f")
+		t.accent = rgb("#1c1a16", 255)
+		return t
+	case "gold":
+		return light("#e2c46b")
+	case "pistachio":
+		return light("#bfd48a")
+	case "sky":
+		return light("#a9cbe3")
+	case "rose":
+		return light("#e9bdb5")
 	case "ink":
 		return dark("#1c1a16", "#b8432a")
 	case "red":
 		return dark("#b8432a", "#1c1a16")
+	case "orange":
+		return dark("#d0612a", "#1c1a16")
 	case "lapis":
 		return dark("#203048", "#e28060")
 	case "olive":
 		return dark("#4a5436", "#e28060")
+	case "pomegranate":
+		return dark("#8c1f2e", "#e28060")
+	case "cobalt":
+		return dark("#1f4aa8", "#e28060")
+	case "turquoise":
+		return dark("#1e7f7a", "#e28060")
+	case "forest":
+		return dark("#0f3d1f", "#e28060")
+	case "walnut":
+		return dark("#5a3a22", "#e28060")
 	}
 	return light("#f2ede3")
 }
@@ -410,8 +445,9 @@ func (s *Server) ogPhotoFor(r *http.Request, word *store.Word) *ogPhoto {
 	return &ogPhoto{id: ci.ID, img: img, tone: ci.Tone, focusX: float64(ci.FocusX), focusY: float64(ci.FocusY), veil: float64(ci.Veil), inset: float64(ci.Inset)}
 }
 
-// hasDefaultLook: the word's share-card look was never set to a colour,
-// pattern or picture, so it gets a picture from the library by default.
+// hasDefaultLook: no colour or picture was ever saved for the word's share
+// card, so it gets a picture from the library by default. A saved "paper"
+// stays plain paper.
 func hasDefaultLook(w *store.Word) bool {
-	return w.CardImage == nil && (w.CardColor == "" || w.CardColor == "paper") && (w.CardPattern == "" || w.CardPattern == "none")
+	return w.CardImage == nil && w.CardColor == ""
 }

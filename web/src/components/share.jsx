@@ -27,6 +27,19 @@ export const COLORS = [
   { key: 'red', label: 'اجری', bg: RED, dark: true, tile: true, line: paper, acc: ink },
   { key: 'lapis', label: 'لاجوردی', bg: '#203048', dark: true, line: paper, acc: lightRed },
   { key: 'olive', label: 'زیتونی', bg: '#4A5436', dark: true, line: paper, acc: lightRed },
+  { key: 'white', label: 'سفید', bg: '#FFFFFF', dark: false, line: ink, acc: red },
+  { key: 'stone', label: 'سنگی', bg: '#D8D6D0', dark: false, line: ink, acc: red },
+  { key: 'saffron', label: 'زعفرانی', bg: '#E3A72F', dark: false, tile: true, line: ink, acc: ink },
+  { key: 'gold', label: 'طلایی', bg: '#E2C46B', dark: false, line: ink, acc: red },
+  { key: 'pistachio', label: 'پسته‌ای', bg: '#BFD48A', dark: false, line: ink, acc: red },
+  { key: 'sky', label: 'آسمانی', bg: '#A9CBE3', dark: false, line: ink, acc: red },
+  { key: 'rose', label: 'گلی', bg: '#E9BDB5', dark: false, line: ink, acc: red },
+  { key: 'orange', label: 'نارنجی', bg: '#D0612A', dark: true, tile: true, line: paper, acc: ink },
+  { key: 'pomegranate', label: 'اناری', bg: '#8C1F2E', dark: true, line: paper, acc: lightRed },
+  { key: 'cobalt', label: 'لاجورد روشن', bg: '#1F4AA8', dark: true, line: paper, acc: lightRed },
+  { key: 'turquoise', label: 'فیروزه‌ای', bg: '#1E7F7A', dark: true, line: paper, acc: lightRed },
+  { key: 'forest', label: 'جنگلی', bg: '#0F3D1F', dark: true, line: paper, acc: lightRed },
+  { key: 'walnut', label: 'گردویی', bg: '#5A3A22', dark: true, line: paper, acc: lightRed },
 ]
 
 export const PATTERNS = [
@@ -267,7 +280,7 @@ export const PATTERNS = [
   },
 ]
 
-export const colorOf = (key) => COLORS.find((c) => c.key === key) || COLORS[0]
+export const colorOf = (key) => COLORS.find((c) => c.key === key) || (/^#[0-9a-f]{6}$/i.test(key || '') ? customColor(key) : COLORS[0])
 export const patternOf = (key) => PATTERNS.find((p) => p.key === key) || PATTERNS[0]
 
 // customColor builds a theme from any colour the person picks.
@@ -275,7 +288,7 @@ export function customColor(hex) {
   const n = parseInt(hex.slice(1), 16)
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
   const dark = 0.2126 * r + 0.7152 * g + 0.0722 * b < 150
-  return { key: 'custom', label: 'رنگ دلخواه', bg: hex, dark, line: dark ? paper : ink, acc: dark ? lightRed : red }
+  return { key: hex.toLowerCase(), custom: true, label: 'رنگ دلخواه', bg: hex, dark, line: dark ? paper : ink, acc: dark ? lightRed : red }
 }
 
 // A person's own photo as the ground: covered, then darkened so text reads.
@@ -293,12 +306,12 @@ export function imageTheme(img) {
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 
-// A word whose look was never changed (no picture, plain paper, no pattern)
-// opens with a library picture, picked by word id so it stays the same. The
-// link-preview card on the server uses the same rule (hasDefaultLook in ogcard.go).
+// A word whose look was never set (no colour saved, no picture) opens with a
+// library picture, picked by word id so it stays the same. Saving any colour,
+// plain paper included, turns this off. The link-preview card on the server
+// uses the same rule (hasDefaultLook in ogcard.go).
 export function defaultCardImage(word, list) {
-  const plain = !word.cardImage && (!word.cardColor || word.cardColor === 'paper') && (!word.cardPattern || word.cardPattern === 'none')
-  return plain && list.length ? list[word.id % list.length] : null
+  return !word.cardImage && !word.cardColor && list.length ? list[word.id % list.length] : null
 }
 
 // drawBackground paints a colour (or photo) and a pattern. A photo is scaled
@@ -591,7 +604,7 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
   const [format, setFormat] = useState(FORMATS[0])
   // The look the word's author saved is only the starting point: anyone can
   // change colour, pattern or use their own photo for their own copy.
-  const [saved, setSaved] = useState({ color: word.cardColor || 'paper', pattern: word.cardPattern || 'none' })
+  const [saved, setSaved] = useState({ color: word.cardColor || '', pattern: word.cardPattern || 'none' })
   const [color, setColor] = useState(colorOf(saved.color))
   const [pattern, setPattern] = useState(patternOf(saved.pattern))
   const [photo, setPhoto] = useState(null)
@@ -601,9 +614,14 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
   const [what, setWhat] = useState('both')
   const isOwner = !!user && !!word.author && word.author.username === user.username
   const canSave = isOwner || can(user, 'words.moderate')
-  const isPreset = (COLORS.some((c) => c.key === color.key) || libImage) && !photo
+  const isPreset = !photo
   const imageId = libImage?.meta.id || null
-  const dirty = color.key !== saved.color || pattern.key !== saved.pattern || imageId !== savedImage
+  // Compare looks: a picture, or colour + pattern. A word with no saved look
+  // shows its default picture, so that counts as unchanged.
+  const lookNow = imageId ? `img:${imageId}` : `${color.key}/${pattern.key}`
+  const defaultImg = !saved.color && !savedImage ? defaultCardImage({ ...word, cardColor: '', cardImage: null }, library) : null
+  const lookSaved = savedImage ? `img:${savedImage}` : saved.color ? `${saved.color}/${saved.pattern}` : defaultImg ? `img:${defaultImg.id}` : 'paper/none'
+  const dirty = lookNow !== lookSaved
   const [saving, setSaving] = useState(false)
   const [saveMsg, setSaveMsg] = useState('')
   const [blob, setBlob] = useState(null)
@@ -731,8 +749,8 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
     { label: 'واتس‌اپ', href: `https://wa.me/?text=${enc(`${text} ${link}`)}` },
   ]
   const customPick = (
-    <label className={`color-pick color-custom ${color.key === 'custom' && !photo ? 'on' : ''}`} title="رنگ دلخواه" style={color.key === 'custom' ? { background: color.bg } : undefined}>
-      <input type="color" value={color.key === 'custom' ? color.bg : '#7a5c3e'} onChange={(e) => { setPhoto(null); setLibImage(null); setColor(customColor(e.target.value)) }} aria-label="رنگ دلخواه" />
+    <label className={`color-pick color-custom ${color.custom && !photo && !libImage ? 'on' : ''}`} title="رنگ دلخواه" style={color.custom ? { background: color.bg } : undefined}>
+      <input type="color" value={color.custom ? color.bg : '#7a5c3e'} onChange={(e) => { setPhoto(null); setLibImage(null); setColor(customColor(e.target.value)) }} aria-label="رنگ دلخواه" />
     </label>
   )
 

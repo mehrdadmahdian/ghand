@@ -185,7 +185,7 @@ func (s *Server) handleCreateWord(w http.ResponseWriter, r *http.Request) {
 		}
 		alts = append(alts, a)
 	}
-	if !cardColors[req.CardColor] || !cardPatterns[req.CardPattern] {
+	if !validCardColor(req.CardColor) || !cardPatterns[req.CardPattern] {
 		writeErr(w, 400, "این طرح در فهرست نیست")
 		return
 	}
