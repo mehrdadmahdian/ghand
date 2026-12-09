@@ -102,7 +102,12 @@ export default function Home() {
     <>
       <section className="hm-head">
         <h1>به‌جای واژه‌ی بیگانه چه بگوییم؟</h1>
-        <p className="hm-lead">برابرهای فارسی را با هم پیدا می‌کنیم و بهترینش را برمی‌گزینیم.</p>
+        <p className="hm-lead">برای واژه‌های فرنگی رایج، معادل فارسی پیدا می‌کنیم و با رأی، بهترینش را بالا می‌بریم.</p>
+        <ol className="hm-steps">
+          <li><span>۱</span>واژه‌ای را پیدا کن که دوست داری فارسی‌اش کنی.</li>
+          <li><span>۲</span>یک معادل فارسی پیشنهاد بده، با یک جمله‌ی نمونه.</li>
+          <li><span>۳</span>به معادل‌ها رأی بده؛ هر که بیشتر رأی بیاورد بالا می‌آید.</li>
+        </ol>
         {/* Results update as you type; Enter just jumps to them. */}
         <form className="hm-search" role="search" onSubmit={(e) => { e.preventDefault(); e.currentTarget.querySelector('input').blur(); document.getElementById('feed')?.scrollIntoView({ behavior: 'smooth' }) }}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path d="M10.5 4a6.5 6.5 0 015.2 10.4l4 4-1.4 1.4-4-4A6.5 6.5 0 1110.5 4zm0 2a4.5 4.5 0 100 9 4.5 4.5 0 000-9z" fill="currentColor" /></svg>
