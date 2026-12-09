@@ -4,6 +4,7 @@ import { api, can, faNum, PERMISSIONS, REPORT_REASONS, timeAgo } from '../api'
 import { useAuth } from '../auth'
 import { Avatar, KindBadge } from '../components/ui'
 import { THEMES, ThemePicker, useTheme } from '../theme'
+import AdminDupes from './AdminDupes'
 import AdminImages from './AdminImages'
 
 // Each tab shows only to people who hold its permission; `super` tabs are for the CLI-made admin.
@@ -13,6 +14,7 @@ const TABS = [
   { key: 'reports', label: 'گزارش‌ها', perm: 'reports.manage' },
   { key: 'users', label: 'کاربرها', perm: 'users.view' },
   { key: 'words', label: 'واژه‌ها', perm: 'words.moderate' },
+  { key: 'dupes', label: 'تکراری‌ها', perm: 'words.moderate' },
   { key: 'cats', label: 'دسته‌ها', perm: 'words.moderate' },
   { key: 'messages', label: 'پیام‌ها', perm: 'messages.read' },
   { key: 'images', label: 'تصویرهای کارت', perm: 'images.manage' },
@@ -58,6 +60,7 @@ function Overview({ go, tabs }) {
   if (!o) return <div className="card skeleton" />
   const tiles = [
     ['گزارش باز', o.openReports, 'reports', o.openReports > 0],
+    ['واژه‌ی تکراری', o.pendingDupes, 'dupes', o.pendingDupes > 0],
     ['پیام نخوانده', o.unreadMessages, 'messages', o.unreadMessages > 0],
     ['کاربر', o.people, 'users'],
     ['کاربر تازه (۷ روز)', o.newUsersWeek, 'users'],
@@ -472,6 +475,7 @@ const LOG_LABELS = {
   'user.delete': 'حساب را حذف کرد', 'user.role': 'نقش را عوض کرد',
   'word.hide': 'واژه را پنهان کرد', 'word.show': 'واژه را دوباره نشان داد', 'word.edit': 'واژه را ویرایش کرد',
   'word.delete': 'واژه را حذف کرد', 'word.card': 'طرح کارت را عوض کرد',
+  'dupe.merge': 'واژه‌ی تکراری را با واژه‌ی موجود یکی کرد', 'dupe.add': 'واژه‌ی تکراری را جدا منتشر کرد',
   'suggestion.delete': 'پیشنهاد را حذف کرد', 'suggestion.edit': 'پیشنهاد را ویرایش کرد',
   'suggestion.official': 'پیشنهاد را رسمی کرد', 'suggestion.unofficial': 'پیشنهاد را از رسمی درآورد',
   'role.create': 'نقش ساخت', 'role.update': 'نقش را ویرایش کرد', 'role.delete': 'نقش را حذف کرد',
@@ -654,7 +658,7 @@ export default function Admin() {
   if (user === undefined) return null
   if (!user?.isAdmin) return <div className="empty">این صفحه پیدا نشد.</div>
   const tabs = TABS.filter((t) => (t.super ? user.isSuperAdmin : !t.perm || can(user, t.perm)))
-  const Panel = { overview: Overview, queue: Queue, reports: Reports, users: Users, words: Words, cats: Categories, messages: Messages, images: AdminImages, roles: Roles, look: Look, log: Log }[tab]
+  const Panel = { overview: Overview, queue: Queue, reports: Reports, users: Users, words: Words, dupes: AdminDupes, cats: Categories, messages: Messages, images: AdminImages, roles: Roles, look: Look, log: Log }[tab]
   return (
     <div className="admin">
       <h1 className="page-title">مدیریت</h1>

@@ -418,6 +418,28 @@ a.wrow:hover .wrow-alt { color: var(--accent); }
 .share-hint { margin: 8px 0 0; padding: 8px 10px; border-inline-start: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: .85rem; color: var(--ink); }
 .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
+/* New-word form: words already on the site. */
+.similar-words { margin-top: -6px; padding: 10px 12px; border-inline-start: 3px solid var(--line); }
+.similar-words p { margin: 0 0 6px; }
+.similar-words ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.similar-words li.exact a { font-weight: 700; }
+.similar-words .similar-exact { font-weight: 600; color: var(--ink); }
+.similar-words:has(.similar-exact) { border-inline-start-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.held-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+
+/* Admin: duplicate words, the sent one beside the existing one. */
+.dupe-row { flex-direction: column; align-items: stretch; }
+.dupe-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.dupe-side { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.dupe-side + .dupe-side { padding-inline-start: 18px; border-inline-start: 1px solid var(--line); }
+.dupe-side p { margin: 0; }
+.dupe-meta { margin: 0; }
+.dupe-add { gap: 10px; }
+@media (max-width: 760px) {
+  .dupe-pair { grid-template-columns: 1fr; }
+  .dupe-side + .dupe-side { padding-inline-start: 0; border-inline-start: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+}
+
 /* ── Categories: a row under the home bar, links on the word page ── */
 .hm-cats { display: flex; gap: 4px; padding: 10px 0 2px; overflow-x: auto; scrollbar-width: none; }
 .hm-cats::-webkit-scrollbar { display: none; }

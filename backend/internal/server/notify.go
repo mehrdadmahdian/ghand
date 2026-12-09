@@ -199,6 +199,11 @@ func notifyLine(n store.Notification) string {
 		return fmt.Sprintf("کسی در گفت‌وگوی «%s» جوابت را داد: %s", n.WordTerm, n.Detail)
 	case "note":
 		return fmt.Sprintf("شعر یا نمونه‌ی تازه برای «%s»: %s", n.WordTerm, n.Detail)
+	case "review":
+		if n.Detail == "added" {
+			return fmt.Sprintf("واژه‌ی «%s» که فرستادی بررسی شد و جداگانه منتشر شد", n.WordTerm)
+		}
+		return fmt.Sprintf("«%s» از قبل در سایت بود؛ پیشنهادهایت به همان واژه اضافه شد", n.WordTerm)
 	}
 	return n.WordTerm
 }
