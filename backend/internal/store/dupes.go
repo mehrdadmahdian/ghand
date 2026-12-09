@@ -16,16 +16,21 @@ type WordHit struct {
 
 // SimilarWords lists visible words whose folded term contains the folded
 // query (or that start with it as typed), the exact match first.
-func (s *Store) SimilarWords(ctx context.Context, q string, limit int) ([]WordHit, error) {
+// 18+ words, and 18+ leading suggestions, are left out unless showAdult.
+func (s *Store) SimilarWords(ctx context.Context, q string, limit int, showAdult bool) ([]WordHit, error) {
+	sugAdult := ""
+	if !showAdult {
+		sugAdult = " AND NOT s.adult"
+	}
 	rows, err := s.DB.Query(ctx, `
 SELECT w.id, w.term, fa_norm(w.term) = fa_norm($1),
        COALESCE((SELECT s.text FROM suggestions s LEFT JOIN votes v ON v.suggestion_id = s.id
-                 WHERE s.word_id = w.id GROUP BY s.id
+                 WHERE s.word_id = w.id`+sugAdult+` GROUP BY s.id
                  ORDER BY COALESCE(SUM(v.value), 0) DESC, s.is_official DESC, s.created_at ASC LIMIT 1), ''),
        (SELECT count(*) FROM suggestions s WHERE s.word_id = w.id)
 FROM words w
 WHERE w.hidden_at IS NULL AND w.queued_pos IS NULL AND fa_norm($1) <> ''
-  AND (fa_norm(w.term) LIKE '%' || fa_norm($1) || '%' OR w.term ILIKE $1 || '%')
+  AND (fa_norm(w.term) LIKE '%' || fa_norm($1) || '%' OR w.term ILIKE $1 || '%')`+adultFilter(showAdult)+`
 ORDER BY fa_norm(w.term) = fa_norm($1) DESC, fa_norm(w.term) LIKE fa_norm($1) || '%' DESC, length(w.term), w.id
 LIMIT $2`, q, limit)
 	if err != nil {

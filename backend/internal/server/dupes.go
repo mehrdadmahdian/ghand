@@ -19,7 +19,7 @@ func (s *Server) handleSimilarWords(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"words": []store.WordHit{}})
 		return
 	}
-	hits, err := s.st.SimilarWords(r.Context(), q, 8)
+	hits, err := s.st.SimilarWords(r.Context(), q, 8, seesAdult(r))
 	if err != nil {
 		s.internal(w, err)
 		return
@@ -47,7 +47,7 @@ func (s *Server) holdDuplicate(w http.ResponseWriter, r *http.Request, in store.
 	}
 	resp := map[string]any{"review": true}
 	// Point to the existing word only if people can see it.
-	if word, err := s.st.GetWord(r.Context(), existing, 0, false); err == nil {
+	if word, err := s.st.GetWord(r.Context(), existing, 0, false); err == nil && (!word.Adult || seesAdult(r)) {
 		resp["wordId"] = word.ID
 		resp["wordTerm"] = word.Term
 	}
