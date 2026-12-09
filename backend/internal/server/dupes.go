@@ -27,6 +27,24 @@ func (s *Server) handleSimilarWords(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]any{"words": hits})
 }
 
+// handleNearWords answers "did you mean" for a search that found nothing.
+func (s *Server) handleNearWords(w http.ResponseWriter, r *http.Request) {
+	q := cleanText(r.URL.Query().Get("q"))
+	if runeLen(q) > 60 {
+		q = string([]rune(q)[:60])
+	}
+	if q == "" {
+		writeJSON(w, 200, map[string]any{"words": []store.WordHit{}})
+		return
+	}
+	hits, err := s.st.NearWords(r.Context(), q, 5, seesAdult(r))
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"words": hits})
+}
+
 // holdDuplicate is called before a new word is created. When the term is
 // already on the site (spelling differences folded), the submission is kept
 // for staff instead of published, and the reply says so. Returns true when

@@ -70,6 +70,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/words", s.handleListWords)
 	mux.Handle("POST /api/words", s.requireUser(s.limit(s.postLimit, s.handleCreateWord)))
 	mux.HandleFunc("GET /api/words/similar", s.handleSimilarWords)
+	mux.HandleFunc("GET /api/words/near", s.handleNearWords)
 	mux.HandleFunc("GET /api/words/{id}", s.handleGetWord)
 	mux.Handle("POST /api/words/{id}/suggestions", s.requireUser(s.requireVerified(s.limit(s.postLimit, s.handleCreateSuggestion))))
 	mux.Handle("PUT /api/suggestions/{id}/vote", s.requireUser(s.requireVerified(s.limit(s.postLimit, s.handleVote))))
