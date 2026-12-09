@@ -61,6 +61,14 @@ export default function Home() {
   const [cats, setCats] = useState([])
   useEffect(() => { api.categories().then((d) => setCats(d.categories)).catch(() => {}) }, [])
   const [words, setWords] = useState(null)
+  // When a search finds nothing, offer close spellings (launch item 16).
+  const [near, setNear] = useState([])
+  useEffect(() => {
+    if (!q.trim() || words === null || words.length > 0) { setNear([]); return }
+    let live = true
+    const t = setTimeout(() => api.nearWords(q).then((d) => live && setNear(d.words)).catch(() => {}), 200)
+    return () => { live = false; clearTimeout(t) }
+  }, [q, words])
   const [more, setMore] = useState(false)
   const timer = useRef()
 
@@ -163,7 +171,19 @@ export default function Home() {
           <div className="hm-loading">…</div>
         ) : words.length === 0 ? (
           <div className="empty">
-            {q ? <>«{q}» هنوز مطرح نشده. <Link to="/new">طرحش کن</Link>.</> : filter === 'empty' ? 'همه‌ی واژه‌ها دست‌کم یک پیشنهاد دارند.' : filter === 'noneed' ? 'هنوز واژه‌ای این‌طور علامت نخورده.' : cat ? 'در این دسته هنوز واژه‌ای نیست.' : 'هنوز واژه‌ای نیست.'}
+            {q ? (
+              <>
+                <p>«{q}» هنوز مطرح نشده. <Link to="/new">طرحش کن</Link>.</p>
+                {near.length > 0 && (
+                  <div className="near-words">
+                    <p className="muted small">شاید منظورت این‌ها بود:</p>
+                    <ul>
+                      {near.map((w) => <li key={w.id}><Link to={`/w/${w.id}`}>{w.term}</Link>{w.top && <span className="muted small"> · {w.top}</span>}</li>)}
+                    </ul>
+                  </div>
+                )}
+              </>
+            ) : filter === 'empty' ? 'همه‌ی واژه‌ها دست‌کم یک پیشنهاد دارند.' : filter === 'noneed' ? 'هنوز واژه‌ای این‌طور علامت نخورده.' : cat ? 'در این دسته هنوز واژه‌ای نیست.' : 'هنوز واژه‌ای نیست.'}
           </div>
         ) : view === 'cards' ? (
           <div className="tiles">

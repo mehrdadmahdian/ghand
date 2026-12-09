@@ -72,6 +72,7 @@ export const api = {
   word: (id) => request('GET', `/words/${id}`),
   createWord: (b) => request('POST', '/words', b),
   similarWords: (q) => request('GET', `/words/similar?q=${encodeURIComponent(q)}`),
+  nearWords: (q) => request('GET', `/words/near?q=${encodeURIComponent(q)}`),
   suggest: (id, b) => request('POST', `/words/${id}/suggestions`, b),
   vote: (id, value) => request('PUT', `/suggestions/${id}/vote`, { value }),
   profile: (username) => request('GET', `/users/${encodeURIComponent(username)}`),
