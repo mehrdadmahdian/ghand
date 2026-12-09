@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, NOTIFY_KINDS } from '../api'
 import { useAuth } from '../auth'
 import { THEMES, ThemePicker, useTheme } from '../theme'
 import { useAdult } from '../components/adult'
 
 export default function Settings() {
-  const { user } = useAuth()
+  const { user, setUser } = useAuth()
+  const nav = useNavigate()
+  const [delEmail, setDelEmail] = useState('')
+  const [delErr, setDelErr] = useState('')
   const { choice, site, setChoice } = useTheme()
   const adult = useAdult()
   const [data, setData] = useState(null)
@@ -68,6 +71,29 @@ export default function Settings() {
           ۱۸ سال یا بیشتر دارم و این واژه‌ها را می‌بینم
         </label>
         <p className="muted small">سن کسی بررسی نمی‌شود؛ همین گفته‌ی خودت است.</p>
+      </section>
+      <section className="settings-block">
+        <h2 className="section-title">حذف حساب</h2>
+        <p className="muted">
+          حساب و رأی‌هایت پاک می‌شود و از فهرست اعلان‌ها و خبرنامه بیرون می‌روی. واژه‌ها و پیشنهادهایی که نوشته‌ای
+          می‌مانند، اما دیگر به نامت نیستند. این کار برگشت ندارد.
+        </p>
+        <form className="form" onSubmit={async (e) => {
+          e.preventDefault()
+          setDelErr('')
+          try {
+            await api.deleteAccount(delEmail)
+            setUser(null)
+            nav('/')
+          } catch (err) {
+            setDelErr(err.message)
+          }
+        }}>
+          <input className="input" type="email" dir="ltr" value={delEmail} onChange={(e) => setDelEmail(e.target.value)}
+            placeholder="ایمیل حسابت را برای تأیید بنویس" required />
+          {delErr && <p className="form-error">{delErr}</p>}
+          <button className="btn btn-danger">حذف حساب</button>
+        </form>
       </section>
       <section className="settings-block">
         <h2 className="section-title">نمایه</h2>

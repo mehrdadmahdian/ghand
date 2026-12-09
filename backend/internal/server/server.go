@@ -79,6 +79,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/og/words/{id}", s.handleOG)
 	mux.HandleFunc("GET /api/og/words/{id}/card.png", s.handleOGImage)
 	mux.Handle("PATCH /api/me", s.requireUser(s.limit(s.postLimit, s.handleUpdateMe)))
+	mux.Handle("DELETE /api/me", s.requireUser(s.limit(s.postLimit, s.handleDeleteMe)))
 	mux.Handle("POST /api/words/{id}/report", s.requireUser(s.limit(s.postLimit, s.handleReport)))
 
 	// Contact & email digest

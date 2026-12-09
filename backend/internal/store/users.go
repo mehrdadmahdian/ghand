@@ -232,3 +232,20 @@ func (s *Store) ResetPassword(ctx context.Context, id int64, hash string) error 
 	}
 	return tx.Commit(ctx)
 }
+
+// DeleteOwnAccount removes the account and any email subscription for the same
+// address. The super admin is never removed here.
+func (s *Store) DeleteOwnAccount(ctx context.Context, id int64, email string) error {
+	tx, err := s.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `DELETE FROM subscriptions WHERE lower(email)=lower($1)`, email); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM users WHERE id=$1 AND role <> 'admin'`, id); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
