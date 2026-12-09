@@ -48,7 +48,10 @@ export const api = {
   words: ({ sort = 'top', q = '', offset = 0, kind = '', filter = '', cat = '' } = {}) =>
     request('GET', `/words?sort=${sort}&kind=${kind}&filter=${filter}&cat=${encodeURIComponent(cat)}&q=${encodeURIComponent(q)}&offset=${offset}`),
   categories: () => request('GET', '/categories'),
-  setNoNeed: (id, value) => request('PUT', `/words/${id}/no-need`, { value }),
+  setNoNeed: (id, value, senseId) => request('PUT', `/words/${id}/no-need`, { value, senseId }),
+  addSense: (id, b) => request('POST', `/words/${id}/senses`, b),
+  editSense: (id, b) => request('PATCH', `/senses/${id}`, b),
+  deleteSense: (id) => request('DELETE', `/senses/${id}`),
   word: (id) => request('GET', `/words/${id}`),
   createWord: (b) => request('POST', '/words', b),
   suggest: (id, b) => request('POST', `/words/${id}/suggestions`, b),

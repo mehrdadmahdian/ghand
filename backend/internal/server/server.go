@@ -113,6 +113,9 @@ func (s *Server) Handler() http.Handler {
 
 	// Owner (or staff) picks the share-card look.
 	mux.Handle("PUT /api/words/{id}/no-need", s.requireUser(s.limit(s.postLimit, s.handleNoNeed)))
+	mux.Handle("POST /api/words/{id}/senses", s.requireUser(s.limit(s.postLimit, s.handleAddSense)))
+	mux.Handle("PATCH /api/senses/{id}", s.requireUser(s.limit(s.postLimit, s.handleEditSense)))
+	mux.Handle("DELETE /api/senses/{id}", s.requireUser(s.limit(s.postLimit, s.handleDeleteSense)))
 	mux.Handle("PUT /api/words/{id}/card", s.requireUser(s.limit(s.postLimit, s.handleCardStyle)))
 	mux.HandleFunc("GET /api/categories", s.handleCategories)
 	mux.HandleFunc("GET /api/card-images", s.handleCardImages)

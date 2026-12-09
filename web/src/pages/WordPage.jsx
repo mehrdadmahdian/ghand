@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, can, faNum, KINDS, linkSite, NOTE_KINDS, REPORT_REASONS, timeAgo } from '../api'
 import { useAuth } from '../auth'
 import { AuthorChip, Modal, UpButton, VoteButton } from '../components/ui'
@@ -104,6 +104,8 @@ export default function WordPage() {
   const [editing, setEditing] = useState(null) // suggestion being edited (author or staff)
   const [editWord, setEditWord] = useState(null) // the word being edited by its author
   const [followBusy, setFollowBusy] = useState(false)
+  const [senseForm, setSenseForm] = useState(null) // {id?, label, context, mainLabel?, main?} while adding or editing a sense
+  const [params, setParams] = useSearchParams()
   const [catEdit, setCatEdit] = useState(null) // {all, picked:Set} while staff pick categories
 
   const load = () => api.word(id).then(setWord).catch((e) => setError(e.message))
@@ -113,17 +115,24 @@ export default function WordPage() {
   if (!word) return <div className="card skeleton tall" />
   if (word.gated) return <AdultGate onDone={load} />
 
-  const suggestions = word.suggestions || []
-  const sentence = (word.context || '').replace(/^(مثلاً?|نمونه)\s*[:：]\s*/, '')
+  // A word has one or more senses; each has its own suggestions, votes and
+  // «نیازی به جایگزین نیست». The chosen one is in ?m=.
+  const senses = word.senses?.length ? word.senses : [{ id: 0, main: true, label: '', context: word.context, noNeed: word.noNeed, noNeedVotes: word.noNeedVotes, noNeedMine: word.noNeedMine }]
+  const sense = senses.find((x) => String(x.id) === params.get('m')) || senses[0]
+  const multi = senses.length > 1
+  const pickSense = (sid) => setParams(sid === senses[0].id ? {} : { m: String(sid) }, { replace: true })
+  const all = word.suggestions || []
+  const suggestions = multi ? all.filter((s) => s.senseId === sense.id) : all
+  const sentence = (sense.context || '').replace(/^(مثلاً?|نمونه)\s*[:：]\s*/, '')
   const modWords = can(user, 'words.moderate')
   const modSugg = can(user, 'suggestions.moderate')
   const isAuthor = (a) => !!user && !!a && a.username === user.username
   const ownWord = isAuthor(word.author)
-  const totalVotes = suggestions.reduce((n, s) => n + s.up + s.down, 0)
+  const totalVotes = all.reduce((n, s) => n + s.up + s.down, 0)
   const wordLocked = !modWords && totalVotes > 0
   // «نیازی به جایگزین نیست» is a standing option on every word, voted like a
   // suggestion and ranked with them.
-  const nnVotes = word.noNeedVotes || 0
+  const nnVotes = sense.noNeedVotes || 0
   const positive = suggestions.reduce((n, s) => n + s.up, 0) + nnVotes
   const nnAt = suggestions.findIndex((s) => s.up < nnVotes)
   const rows = [...suggestions]
@@ -148,7 +157,7 @@ export default function WordPage() {
     setFormErr('')
     setSending(true)
     try {
-      await api.suggest(word.id, { text, note, example: ex })
+      await api.suggest(word.id, { text, note, example: ex, senseId: multi ? sense.id : 0 })
       setText('')
       setNote('')
       setEx('')
@@ -157,6 +166,45 @@ export default function WordPage() {
       setFormErr(err.message)
     } finally {
       setSending(false)
+    }
+  }
+
+  function setNoNeed(r) {
+    const patch = { noNeedVotes: r.up, noNeedMine: r.myVote, noNeed: r.noNeed }
+    setWord((w) => ({
+      ...w,
+      ...(sense.main ? patch : {}),
+      senses: w.senses?.map((x) => (x.id === sense.id ? { ...x, ...patch } : x)),
+    }))
+  }
+
+  async function saveSense(e) {
+    e.preventDefault()
+    try {
+      const f = senseForm
+      if (f.id) {
+        await api.editSense(f.id, { label: f.label, context: f.main ? '' : f.context })
+        setSenseForm(null)
+        await load()
+      } else {
+        const r = await api.addSense(word.id, { label: f.label, context: f.context, mainLabel: f.mainLabel || '' })
+        setSenseForm(null)
+        await load()
+        pickSense(r.id)
+      }
+    } catch (err) {
+      setSenseForm({ ...senseForm, err: err.message })
+    }
+  }
+
+  async function removeSense() {
+    if (!window.confirm(`معنی «${sense.label}» و پیشنهادهایش پاک شود؟`)) return
+    try {
+      await api.deleteSense(sense.id)
+      setParams({}, { replace: true })
+      load()
+    } catch (err) {
+      window.alert(err.message)
     }
   }
 
@@ -271,9 +319,9 @@ export default function WordPage() {
     <div className="wp">
       <aside className="wp-side">
         <div className="wp-side-in">
-          {(coin || word.hidden || word.noNeed) && (
+          {(coin || word.hidden || sense.noNeed) && (
             <p className="wp-kind">
-              {word.noNeed && <span className="chip noneed-chip">نیازی به جایگزین نیست</span>}
+              {sense.noNeed && <span className="chip noneed-chip">نیازی به جایگزین نیست</span>}
               {coin && <span className="chip kind-chip" title={KINDS.coin.hint}>✦ {KINDS.coin.label}</span>}
               {word.hidden && <span className="chip chip-hidden">پنهان از همه</span>}
             </p>
@@ -305,7 +353,36 @@ export default function WordPage() {
           ) : (
             <>
               <h1 className="wp-term">{word.term}</h1>
-              {sentence && <p className="wp-context">{sentence}</p>}
+              {multi && (
+                <div className="sense-tabs" role="tablist" aria-label="معنی‌ها">
+                  {senses.map((x) => (
+                    <button key={x.id} role="tab" aria-selected={x.id === sense.id} className={x.id === sense.id ? 'on' : ''} onClick={() => pickSense(x.id)}>
+                      {x.label || 'معنی اصلی'}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {senseForm ? (
+                <form className="wp-edit sense-form" onSubmit={saveSense}>
+                  {senseForm.askMain && (
+                    <input className="input" value={senseForm.mainLabel} maxLength={40} required placeholder="نام معنی فعلی، نمونه: کار و جزئیات" aria-label="نام معنی فعلی"
+                      onChange={(e) => setSenseForm({ ...senseForm, mainLabel: e.target.value })} />
+                  )}
+                  <input className="input" value={senseForm.label} maxLength={40} required={!senseForm.main} aria-label="نام معنی"
+                    placeholder={senseForm.id ? 'نام این معنی' : 'نام معنی تازه، نمونه: عشق و شیفتگی'}
+                    onChange={(e) => setSenseForm({ ...senseForm, label: e.target.value })} />
+                  {!senseForm.main && (
+                    <textarea className="input" rows={2} maxLength={500} value={senseForm.context} aria-label="جمله‌ی نمونه"
+                      placeholder={`یک جمله با «${word.term}» در این معنی`}
+                      onChange={(e) => setSenseForm({ ...senseForm, context: e.target.value })} />
+                  )}
+                  {senseForm.err && <p className="form-error">{senseForm.err}</p>}
+                  <div className="wp-edit-actions">
+                    <button className="btn btn-sm btn-primary">{senseForm.id ? 'ذخیره' : 'افزودن معنی'}</button>
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSenseForm(null)}>انصراف</button>
+                  </div>
+                </form>
+              ) : sentence && <p className="wp-context">{sentence}</p>}
             </>
           )}
           {catEdit ? (
@@ -327,7 +404,7 @@ export default function WordPage() {
             </p>
           )}
           <p className="wp-meta">
-            <span title="پیشنهاد"><Icon d={Ico.sugg} />{faNum(suggestions.length)}</span>
+            <span title="پیشنهاد"><Icon d={Ico.sugg} />{faNum(all.length)}</span>
             <span title="رأی"><Icon d={Ico.vote} />{faNum(totalVotes)}</span>
             <span title="دنبال‌کننده"><Icon d={Ico.bell} />{faNum(word.followers || 0)}</span>
             <Link to={`/w/${word.id}/talk`} title="گفت‌وگو" className="wp-meta-link"><Icon d={Ico.talk} />{faNum(word.commentCount || 0)}</Link>
@@ -350,6 +427,13 @@ export default function WordPage() {
                 {(ownWord || modWords) && !editWord && (
                   <button onClick={() => setEditWord({ term: word.term, kind: word.kind, context: word.context || '' })}>ویرایش واژه</button>
                 )}
+                {(ownWord || modWords) && word.senses && (
+                  <button onClick={() => { setEditWord(null); setSenseForm({ label: '', context: '', mainLabel: '', askMain: !multi && !senses[0].label }) }}>افزودن معنای دیگر</button>
+                )}
+                {(ownWord || modWords) && multi && (
+                  <button onClick={() => setSenseForm({ id: sense.id, main: sense.main, label: sense.label, context: sense.main ? '' : sense.context || '' })}>ویرایش این معنی</button>
+                )}
+                {(ownWord || modWords) && multi && !sense.main && <button className="danger" onClick={removeSense}>پاک کردن این معنی</button>}
                 {modWords && !catEdit && <button onClick={openCats}>دسته‌ها</button>}
                 {!ownWord && <button onClick={() => setReporting({})}>گزارش واژه</button>}
                 {modWords && <button onClick={toggleHidden}>{word.hidden ? 'نمایش دوباره' : 'پنهان کن'}</button>}
@@ -362,7 +446,7 @@ export default function WordPage() {
 
       <section className="wp-main">
         <h2 className="wp-h">{coin ? 'واژه‌های ساخته‌شده' : 'پیشنهادها'}</h2>
-        {suggestions.length === 0 && <div className="empty">{word.noNeed ? 'این واژه جایگزین لازم ندارد.' : 'هنوز پیشنهادی ثبت نشده.'}</div>}
+        {suggestions.length === 0 && <div className="empty">{sense.noNeed ? 'این واژه جایگزین لازم ندارد.' : 'هنوز پیشنهادی ثبت نشده.'}</div>}
         <ol className="wp-list">
           {rows.map((s, i) => s.nn ? (
             <li key="nn" className={`wp-item wp-nn ${i === 0 && nnVotes > 0 ? 'is-lead' : ''}`}>
@@ -370,9 +454,9 @@ export default function WordPage() {
               <div className="wp-body">
                 <div className="wp-line">
                   <span className="wp-text">نیازی به جایگزین نیست</span>
-                  <UpButton item={{ up: nnVotes, myVote: word.noNeedMine }} label="رأی به نیازی به جایگزین نیست"
-                    vote={(on) => api.setNoNeed(word.id, on)}
-                    onChange={(r) => setWord((w) => ({ ...w, noNeedVotes: r.up, noNeedMine: r.myVote, noNeed: r.noNeed }))} />
+                  <UpButton item={{ up: nnVotes, myVote: sense.noNeedMine }} label="رأی به نیازی به جایگزین نیست"
+                    vote={(on) => api.setNoNeed(word.id, on, multi ? sense.id : 0)}
+                    onChange={setNoNeed} />
                 </div>
                 <p className="wp-example">«{word.term}» خودش جاافتاده است و همین بس است.</p>
                 <div className="wp-foot">
@@ -554,7 +638,7 @@ export default function WordPage() {
       </section>
 
       {sharing && (
-        <ShareSheet word={word} onClose={() => setSharing(false)}
+        <ShareSheet word={multi ? { ...word, context: sense.context, suggestions, noNeed: sense.noNeed, noNeedVotes: sense.noNeedVotes } : word} onClose={() => setSharing(false)}
           onStyleSaved={(cardColor, cardPattern, cardImage) => setWord((w) => ({ ...w, cardColor, cardPattern, cardImage }))} />
       )}
       {reporting && <ReportDialog word={word} target={reporting} onClose={() => setReporting(null)} />}

@@ -431,3 +431,12 @@ a.wrow:hover .wrow-alt { color: var(--accent); }
 .hm-cats .hm-count { margin-inline-start: 6px; opacity: .6; font-weight: 500; }
 .admin-cats .admin-edit-row .input { width: auto; min-width: 0; flex: 1; }
 .admin-cats .admin-edit-row .input:first-child { flex: 2; }
+
+/* Senses of a word: tabs under the term; each has its own suggestions */
+.sense-tabs { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 14px; border-bottom: 1px solid var(--rule); }
+.sense-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 0 8px; font: inherit; font-size: .95rem; font-weight: 700; color: var(--muted); cursor: pointer; }
+.sense-tabs button:hover { color: var(--ink); }
+.sense-tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+.sense-form { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.tile-senses { display: flex; flex-direction: column; gap: 2px; }
+.tile-senses .tile-alt small { font-size: .62em; font-weight: 600; opacity: .65; margin-inline-start: 8px; }
