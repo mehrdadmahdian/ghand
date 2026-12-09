@@ -1,8 +1,9 @@
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api, faNum, KINDS } from '../api'
 import { useAuth } from '../auth'
+import { setPendingVote } from '../pending'
 
 export function Logo({ mark = true }) {
   // A plain tile with «ق», and the name set in the site's type.
@@ -164,9 +165,13 @@ export function WordRow({ word }) {
 function useVote(suggestion, onChange) {
   const { user } = useAuth()
   const nav = useNavigate()
+  const { pathname, search } = useLocation()
   const [busy, setBusy] = useState(false)
   return async function cast(v) {
-    if (!user) return nav('/login')
+    if (!user) {
+      setPendingVote(suggestion.id, v, pathname)
+      return nav(`/login?next=${encodeURIComponent(pathname + search)}`)
+    }
     if (busy) return
     const next = suggestion.myVote === v ? 0 : v
     const prev = suggestion

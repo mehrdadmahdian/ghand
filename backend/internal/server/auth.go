@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"net/mail"
+	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -24,6 +25,7 @@ import (
 const (
 	sessionCookie = "gp_session"
 	oauthCookie   = "gp_oauth"
+	nextCookie    = "gp_next"
 	sessionTTL    = 30 * 24 * time.Hour
 	bcryptCost    = 12
 )
@@ -207,6 +209,13 @@ func (s *Server) handleGoogleStart(w http.ResponseWriter, r *http.Request) {
 		Name: oauthCookie, Value: state + "." + verifier, Path: "/api/auth/google", MaxAge: 600,
 		HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode,
 	})
+	// Where to land after sign-in (a path on this site only), e.g. back to the word page.
+	if next := safeNextPath(r.URL.Query().Get("next")); next != "" {
+		http.SetCookie(w, &http.Cookie{
+			Name: nextCookie, Value: url.QueryEscape(next), Path: "/api/auth/google", MaxAge: 600,
+			HttpOnly: true, Secure: s.cfg.SecureCookies, SameSite: http.SameSiteLaxMode,
+		})
+	}
 	url := s.cfg.Google.AuthCodeURL(state, oauth2.S256ChallengeOption(verifier), oauth2.SetAuthURLParam("prompt", "select_account"))
 	http.Redirect(w, r, url, http.StatusFound)
 }
@@ -267,7 +276,23 @@ func (s *Server) handleGoogleCallback(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	http.Redirect(w, r, s.cfg.AppOrigin+"/", http.StatusFound)
+	dest := "/"
+	if nc, err := r.Cookie(nextCookie); err == nil {
+		if p, err := url.QueryUnescape(nc.Value); err == nil && safeNextPath(p) != "" {
+			dest = p
+		}
+	}
+	s.clearCookie(w, nextCookie, "/api/auth/google")
+	http.Redirect(w, r, s.cfg.AppOrigin+dest, http.StatusFound)
+}
+
+// safeNextPath accepts only a relative path on this site ("/w/12#s3"), never a
+// full URL or a protocol-relative one, so sign-in can't send people elsewhere.
+func safeNextPath(p string) string {
+	if p == "" || len(p) > 300 || !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.ContainsAny(p, "\\\r\n") {
+		return ""
+	}
+	return p
 }
 
 func fetchGoogleUser(ctx context.Context, client *http.Client) (*googleUser, error) {
