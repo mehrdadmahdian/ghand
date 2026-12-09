@@ -94,6 +94,12 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, me(currentUser(r)))
 }
 
+// lockedMsg tells the person when they can try again, in minutes.
+func lockedMsg(until time.Time) string {
+	mins := int(time.Until(until).Minutes()) + 1
+	return fmt.Sprintf("چند بار گذرواژه‌ی اشتباه وارد شده. این حساب حدود %s دقیقه قفل است؛ بعد دوباره امتحان کن.", faDigits(mins))
+}
+
 const blockedMsg = "این حساب مسدود شده. اگه فکر می‌کنی اشتباه شده، از «تماس با ما» خبرمون کن."
 
 func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
@@ -168,17 +174,39 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
+	if u != nil {
+		// A locked account refuses password sign-in until the lock runs out.
+		if until, _ := s.st.LockedUntil(r.Context(), u.ID); until != nil {
+			writeErr(w, 429, lockedMsg(*until))
+			return
+		}
+	}
 	hash := dummyHash
 	if u != nil && u.PasswordHash != nil {
 		hash = []byte(*u.PasswordHash)
 	}
 	pwOK := bcrypt.CompareHashAndPassword(hash, []byte(c.Password)) == nil
 	if u == nil || u.PasswordHash == nil || !pwOK {
+		if u != nil && u.PasswordHash != nil {
+			until, err := s.st.RecordLoginFailure(r.Context(), u.ID)
+			if err != nil {
+				s.internal(w, err)
+				return
+			}
+			if until != nil {
+				writeErr(w, 429, lockedMsg(*until))
+				return
+			}
+		}
 		writeErr(w, 401, "ایمیل یا گذرواژه درست نیست")
 		return
 	}
 	if u.IsBlocked() {
 		writeErr(w, 403, blockedMsg)
+		return
+	}
+	if err := s.st.ClearLoginFailures(r.Context(), u.ID); err != nil {
+		s.internal(w, err)
 		return
 	}
 	if err := s.startSession(w, r, u.ID); err != nil {
