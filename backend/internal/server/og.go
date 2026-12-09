@@ -50,7 +50,9 @@ func (s *Server) handleOG(w http.ResponseWriter, r *http.Request) {
 		"ImageH": "630",
 	}
 	if ok {
-		if word, err := s.st.GetWord(r.Context(), id, 0, false); err == nil {
+		// 18+ words get the site's neutral preview; bots never confirm an age.
+		if word, err := s.st.GetWord(r.Context(), id, 0, false); err == nil && !word.Adult {
+			s.hideAdultSuggestions(r, word)
 			data["URL"] = fmt.Sprintf("%s/w/%d", s.cfg.AppOrigin, id)
 			data["Title"] = fmt.Sprintf("به‌جای «%s» چه بگوییم؟", word.Term)
 			data["Image"] = fmt.Sprintf("%s/api/og/words/%d/card.png", s.cfg.AppOrigin, id)

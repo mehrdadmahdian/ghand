@@ -39,8 +39,13 @@ func (s *Server) handleComments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Same visibility as the word itself.
-	if _, err := s.st.GetWord(r.Context(), id, viewerID(r), currentUser(r).Can("words.moderate") || currentUser(r).Can("reports.manage")); err != nil {
+	word, err := s.st.GetWord(r.Context(), id, viewerID(r), currentUser(r).Can("words.moderate") || currentUser(r).Can("reports.manage"))
+	if err != nil {
 		s.done(w, err)
+		return
+	}
+	if word.Adult && !seesAdult(r) {
+		writeErr(w, 403, "این واژه ۱۸+ است")
 		return
 	}
 	list, err := s.st.Comments(r.Context(), id, viewerID(r))
