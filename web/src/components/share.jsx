@@ -616,7 +616,7 @@ export function ShareSheet({ word: wordIn, pick, onClose, onStyleSaved }) {
   const [library, setLibrary] = useState([])
   const [libImage, setLibImage] = useState(null) // { meta, img }
   const [savedImage, setSavedImage] = useState(word.cardImage || null)
-  const [what, setWhat] = useState('both')
+  const [what, setWhat] = useState('image') // image first; the link is one tap away (launch item 12)
   const isOwner = !!user && !!word.author && word.author.username === user.username
   const canSave = isOwner || can(user, 'words.moderate')
   const isPreset = !photo
