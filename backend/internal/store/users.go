@@ -209,3 +209,26 @@ func (s *Store) SetTheme(ctx context.Context, id int64, theme string) error {
 	_, err := s.DB.Exec(ctx, `UPDATE users SET theme=$2 WHERE id=$1`, id, theme)
 	return err
 }
+
+// MarkEmailVerified records that the person controls the account's address.
+func (s *Store) MarkEmailVerified(ctx context.Context, id int64) error {
+	_, err := s.DB.Exec(ctx, `UPDATE users SET email_verified=TRUE WHERE id=$1`, id)
+	return err
+}
+
+// ResetPassword sets a new password hash, verifies the address (the reset link
+// was sent there) and signs the account out everywhere.
+func (s *Store) ResetPassword(ctx context.Context, id int64, hash string) error {
+	tx, err := s.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `UPDATE users SET password_hash=$2, email_verified=TRUE WHERE id=$1`, id, hash); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM sessions WHERE user_id=$1`, id); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

@@ -540,3 +540,5 @@ input, textarea { font: inherit; color: inherit; }
 .adult-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 22px 0 16px; }
 .adult-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 0; }
 .adult-toggle { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; cursor: pointer; }
+
+.verify-banner { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: center; padding: 0.6rem 1rem; border-bottom: 1px solid var(--line, #ddd); font-size: 0.92rem; }

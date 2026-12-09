@@ -63,13 +63,14 @@ func (s *Server) clearCookie(w http.ResponseWriter, name, path string) {
 
 type meUser struct {
 	*store.User
-	Email        string   `json:"email"`
-	IsAdmin      bool     `json:"isAdmin,omitempty"`      // can open the admin panel
-	IsSuperAdmin bool     `json:"isSuperAdmin,omitempty"` // made from the CLI; can do everything
-	RoleName     string   `json:"roleName,omitempty"`
-	Permissions  []string `json:"permissions,omitempty"`
-	Theme        string   `json:"theme"`
-	AdultOK      bool     `json:"adultOk"`
+	Email         string   `json:"email"`
+	EmailVerified bool     `json:"emailVerified"`
+	IsAdmin       bool     `json:"isAdmin,omitempty"`      // can open the admin panel
+	IsSuperAdmin  bool     `json:"isSuperAdmin,omitempty"` // made from the CLI; can do everything
+	RoleName      string   `json:"roleName,omitempty"`
+	Permissions   []string `json:"permissions,omitempty"`
+	Theme         string   `json:"theme"`
+	AdultOK       bool     `json:"adultOk"`
 }
 
 type meResponse struct {
@@ -80,7 +81,7 @@ func me(u *store.User) meResponse {
 	if u == nil {
 		return meResponse{}
 	}
-	m := &meUser{User: u, Email: u.Email, IsAdmin: u.IsStaff(), IsSuperAdmin: u.IsAdmin(), RoleName: u.RoleName, Permissions: u.Permissions, Theme: u.Theme, AdultOK: u.AdultOK}
+	m := &meUser{User: u, Email: u.Email, EmailVerified: u.EmailVerified, IsAdmin: u.IsStaff(), IsSuperAdmin: u.IsAdmin(), RoleName: u.RoleName, Permissions: u.Permissions, Theme: u.Theme, AdultOK: u.AdultOK}
 	if u.IsAdmin() {
 		m.Permissions = store.Permissions
 	}
@@ -150,6 +151,7 @@ func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
+	go s.sendVerification(context.WithoutCancel(r.Context()), u)
 	writeJSON(w, 201, me(u))
 }
 
