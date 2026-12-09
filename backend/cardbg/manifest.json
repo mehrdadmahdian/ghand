@@ -1,0 +1,255 @@
+[
+ {
+  "file": "tile-lapis-floral-frame.webp",
+  "title": "قاب کاشی لاجوردی",
+  "category": "کاشی",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "dark",
+  "veil": 0.3,
+  "inset": 0.1
+ },
+ {
+  "file": "tile-lapis-star-frame.webp",
+  "title": "قاب ستارهٔ لاجوردی",
+  "category": "کاشی",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "dark",
+  "veil": 0.3,
+  "inset": 0.1
+ },
+ {
+  "file": "tile-lapis-starburst.webp",
+  "title": "لاجورد ستاره‌ای",
+  "category": "کاشی",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "dark",
+  "veil": 0.75,
+  "inset": 0
+ },
+ {
+  "file": "tile-brick-and-tile.webp",
+  "title": "کاشی و آجر",
+  "category": "کاشی",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "dark",
+  "veil": 0.7,
+  "inset": 0
+ },
+ {
+  "file": "arch-tile-poster.webp",
+  "title": "طاق کاشی",
+  "category": "طاق و دیوار",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.2,
+  "inset": 0.06
+ },
+ {
+  "file": "arch-brick-turquoise.webp",
+  "title": "طاق آجری",
+  "category": "طاق و دیوار",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.25,
+  "inset": 0.07
+ },
+ {
+  "file": "arch-brick-niche.webp",
+  "title": "طاق آجر و کاشی",
+  "category": "طاق و دیوار",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.35,
+  "inset": 0.08
+ },
+ {
+  "file": "wall-stucco-arch.webp",
+  "title": "طاق کاهگلی",
+  "category": "طاق و دیوار",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.25,
+  "inset": 0.06
+ },
+ {
+  "file": "wall-stucco.webp",
+  "title": "دیوار کاهگلی",
+  "category": "طاق و دیوار",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.2,
+  "inset": 0
+ },
+ {
+  "file": "khatam-corner-frame.webp",
+  "title": "قاب گوشهٔ خاتم",
+  "category": "خاتم",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.15,
+  "inset": 0.05
+ },
+ {
+  "file": "khatam-star.webp",
+  "title": "خاتم ستاره‌ای",
+  "category": "خاتم",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "dark",
+  "veil": 0.8,
+  "inset": 0
+ },
+ {
+  "file": "khatam-mosaic.webp",
+  "title": "خاتم ریزنقش",
+  "category": "خاتم",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "dark",
+  "veil": 0.8,
+  "inset": 0
+ },
+ {
+  "file": "paisley-simple.webp",
+  "title": "بته‌جقهٔ ساده",
+  "category": "بته‌جقه",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.15,
+  "inset": 0
+ },
+ {
+  "file": "paisley-fine.webp",
+  "title": "بته‌جقهٔ ظریف",
+  "category": "بته‌جقه",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.15,
+  "inset": 0
+ },
+ {
+  "file": "paisley-parchment-frame.webp",
+  "title": "قاب بته‌جقه",
+  "category": "بته‌جقه",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.3,
+  "inset": 0.04
+ },
+ {
+  "file": "paisley-aged.webp",
+  "title": "بته‌جقهٔ کهنه",
+  "category": "بته‌جقه",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.35,
+  "inset": 0
+ },
+ {
+  "file": "paisley-textile.webp",
+  "title": "پارچهٔ بته‌جقه",
+  "category": "بته‌جقه",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.8,
+  "inset": 0
+ },
+ {
+  "file": "qalamkar-pomegranate-frame.webp",
+  "title": "قاب قلمکار انار",
+  "category": "قلمکار",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.3,
+  "inset": 0.1
+ },
+ {
+  "file": "qalamkar-pomegranate-border.webp",
+  "title": "حاشیهٔ انار",
+  "category": "قلمکار",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.3,
+  "inset": 0.08
+ },
+ {
+  "file": "qalamkar-pomegranate-bird.webp",
+  "title": "پارچهٔ انار و پرنده",
+  "category": "قلمکار",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.8,
+  "inset": 0
+ },
+ {
+  "file": "rug-medallion.webp",
+  "title": "فرش ترنج‌دار",
+  "category": "فرش",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.3,
+  "inset": 0
+ },
+ {
+  "file": "rug-faded.webp",
+  "title": "فرش رنگ‌پریده",
+  "category": "فرش",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.25,
+  "inset": 0
+ },
+ {
+  "file": "rug-corner-on-paper.webp",
+  "title": "گوشهٔ فرش",
+  "category": "فرش",
+  "tags": [
+   "ChatGPT"
+  ],
+  "tone": "light",
+  "veil": 0.45,
+  "inset": 0
+ }
+]

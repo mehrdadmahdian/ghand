@@ -293,6 +293,14 @@ export function imageTheme(img) {
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 
+// A word whose look was never changed (no picture, plain paper, no pattern)
+// opens with a library picture, picked by word id so it stays the same. The
+// link-preview card on the server uses the same rule (hasDefaultLook in ogcard.go).
+export function defaultCardImage(word, list) {
+  const plain = !word.cardImage && (!word.cardColor || word.cardColor === 'paper') && (!word.cardPattern || word.cardPattern === 'none')
+  return plain && list.length ? list[word.id % list.length] : null
+}
+
 // drawBackground paints a colour (or photo) and a pattern. A photo is scaled
 // to cover the card, kept centred on the theme's focus point, then a scrim
 // goes over it, stronger at the bottom where the words are.
@@ -623,7 +631,7 @@ export function ShareSheet({ word, onClose, onStyleSaved }) {
     loadLibrary().then((list) => {
       if (!alive) return
       setLibrary(list)
-      const start = list.find((i) => i.id === word.cardImage)
+      const start = list.find((i) => i.id === word.cardImage) || defaultCardImage(word, list)
       if (start) pickImage(start)
     })
     return () => { alive = false }

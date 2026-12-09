@@ -217,6 +217,7 @@ const ogW, ogH = 1200, 630
 
 // ogPhoto is a library picture used as the card's ground.
 type ogPhoto struct {
+	id             int64
 	img            image.Image
 	tone           string // "dark" (light text) or "light"
 	veil           float64
@@ -353,7 +354,7 @@ func (s *Server) handleOGImage(w http.ResponseWriter, r *http.Request) {
 	photo := s.ogPhotoFor(r, word)
 	photoKey := ""
 	if photo != nil {
-		photoKey = fmt.Sprintf("%v|%s|%.3f|%.3f", *word.CardImage, photo.tone, photo.focusX, photo.focusY) + fmt.Sprintf("|%.2f|%.2f", photo.veil, photo.inset)
+		photoKey = fmt.Sprintf("%v|%s|%.3f|%.3f", photo.id, photo.tone, photo.focusX, photo.focusY) + fmt.Sprintf("|%.2f|%.2f", photo.veil, photo.inset)
 	}
 	sum := sha256.Sum256([]byte(fmt.Sprintf("v4|%s|%s|%v|%s|%s|%s", word.Term, top, word.NoNeed, word.CardColor, photoKey, s.cfg.AppOrigin)))
 	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
@@ -374,13 +375,27 @@ func (s *Server) handleOGImage(w http.ResponseWriter, r *http.Request) {
 	w.Write(b)
 }
 
-// ogPhotoFor loads the word's library picture (medium size), if it has one.
+// ogPhotoFor loads the word's library picture (medium size): the one its
+// owner picked, or, for a word whose look was never changed, the same default
+// picture the share sheet opens with (see defaultCardImage in share.jsx).
 func (s *Server) ogPhotoFor(r *http.Request, word *store.Word) *ogPhoto {
-	if word.CardImage == nil || s.cfg.ImageDir == "" {
+	if s.cfg.ImageDir == "" {
 		return nil
 	}
-	ci, err := s.st.CardImageByID(r.Context(), *word.CardImage)
-	if err != nil || ci.Hidden {
+	var ci *store.CardImage
+	if word.CardImage != nil {
+		c, err := s.st.CardImageByID(r.Context(), *word.CardImage)
+		if err != nil || c.Hidden {
+			return nil
+		}
+		ci = c
+	} else if hasDefaultLook(word) {
+		list, err := s.st.ListCardImages(r.Context(), false)
+		if err != nil || len(list) == 0 {
+			return nil
+		}
+		ci = &list[int(word.ID%int64(len(list)))]
+	} else {
 		return nil
 	}
 	f, err := os.Open(s.imagePath(ci.Key, "md"))
@@ -392,5 +407,11 @@ func (s *Server) ogPhotoFor(r *http.Request, word *store.Word) *ogPhoto {
 	if err != nil {
 		return nil
 	}
-	return &ogPhoto{img: img, tone: ci.Tone, focusX: float64(ci.FocusX), focusY: float64(ci.FocusY), veil: float64(ci.Veil), inset: float64(ci.Inset)}
+	return &ogPhoto{id: ci.ID, img: img, tone: ci.Tone, focusX: float64(ci.FocusX), focusY: float64(ci.FocusY), veil: float64(ci.Veil), inset: float64(ci.Inset)}
+}
+
+// hasDefaultLook: the word's share-card look was never set to a colour,
+// pattern or picture, so it gets a picture from the library by default.
+func hasDefaultLook(w *store.Word) bool {
+	return w.CardImage == nil && (w.CardColor == "" || w.CardColor == "paper") && (w.CardPattern == "" || w.CardPattern == "none")
 }
