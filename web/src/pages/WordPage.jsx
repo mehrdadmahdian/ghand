@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, can, faNum, KINDS, NOTE_KINDS, REPORT_REASONS, timeAgo } from '../api'
+import { api, can, faNum, KINDS, linkSite, NOTE_KINDS, REPORT_REASONS, timeAgo } from '../api'
 import { useAuth } from '../auth'
 import { AuthorChip, Modal, UpButton, VoteButton } from '../components/ui'
 import { ShareSheet } from '../components/share'
@@ -60,7 +60,7 @@ export function ReportDialog({ word, target = {}, onClose }) {
   }
 
   return (
-    <Modal title={suggestion ? `گزارش پیشنهاد «${suggestion.text}»` : comment ? 'گزارش نوشته' : noteT ? 'گزارش شعر یا نقل‌قول' : `گزارش واژه‌ی «${word.term}»`} onClose={onClose}>
+    <Modal title={suggestion ? `گزارش پیشنهاد «${suggestion.text}»` : comment ? 'گزارش نوشته' : noteT ? (noteT.kind === 'link' ? 'گزارش پیوند' : 'گزارش شعر یا نقل‌قول') : `گزارش واژه‌ی «${word.term}»`} onClose={onClose}>
       {sent ? (
         <div className="center-text">
           <p>گزارش ثبت شد و بررسی می‌شود. ممنون.</p>
@@ -99,6 +99,7 @@ export default function WordPage() {
   const [sharing, setSharing] = useState(false)
   const [reporting, setReporting] = useState(null) // report target when open
   const [noteForm, setNoteForm] = useState(null) // {id?, kind, body, source} while adding or editing
+  const [linkForm, setLinkForm] = useState(null) // {id?, url, source, body} for an earlier discussion
   const [editing, setEditing] = useState(null) // suggestion being edited (author or staff)
   const [editWord, setEditWord] = useState(null) // the word being edited by its author
   const [followBusy, setFollowBusy] = useState(false)
@@ -219,13 +220,26 @@ export default function WordPage() {
     }
   }
 
+  async function saveLink(e) {
+    e.preventDefault()
+    try {
+      const body = { kind: 'link', url: linkForm.url, source: linkForm.source, body: linkForm.body }
+      await (linkForm.id ? api.editNote(linkForm.id, body) : api.addNote(word.id, body))
+      setLinkForm(null)
+      load()
+    } catch (err) {
+      setLinkForm({ ...linkForm, err: err.message })
+    }
+  }
+
   async function removeNote(n) {
     if (!window.confirm('این نوشته پاک شود؟')) return
     await api.deleteNote(n.id)
     load()
   }
 
-  const notes = word.notes || []
+  const notes = (word.notes || []).filter((n) => n.kind !== 'link')
+  const links = (word.notes || []).filter((n) => n.kind === 'link')
 
   return (
     <div className="wp">
@@ -383,6 +397,54 @@ export default function WordPage() {
           ) : (
             <p className="muted">برای پیشنهاد دادن و رأی دادن <Link to="/login">وارد شو</Link>.</p>
           )}
+        </div>
+
+        <div className="wp-notes wp-links">
+          <div className="wp-notes-head">
+            <h2 className="wp-h">جاهای دیگر</h2>
+            {user && !linkForm && <button className="btn btn-ghost btn-sm" onClick={() => setLinkForm({ url: '', source: '', body: '' })}>＋ افزودن پیوند</button>}
+          </div>
+          {linkForm && (
+            <form className="wp-edit note-form" onSubmit={saveLink}>
+              <input className="input" type="url" dir="ltr" required maxLength={500} value={linkForm.url} placeholder="https://…"
+                onChange={(e) => setLinkForm({ ...linkForm, url: e.target.value })} aria-label="نشانی" />
+              <input className="input" maxLength={120} value={linkForm.source} placeholder="عنوان (اختیاری)"
+                onChange={(e) => setLinkForm({ ...linkForm, source: e.target.value })} aria-label="عنوان" />
+              <textarea className="input" rows={2} maxLength={600} required value={linkForm.body}
+                placeholder="آنجا چه گفتند و به چه رسیدند؟" onChange={(e) => setLinkForm({ ...linkForm, body: e.target.value })} aria-label="نتیجه" />
+              {linkForm.err && <p className="form-error">{linkForm.err}</p>}
+              <div className="wp-edit-actions">
+                <button className="btn btn-sm btn-primary">{linkForm.id ? 'ذخیره' : 'ثبت'}</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setLinkForm(null)}>انصراف</button>
+              </div>
+            </form>
+          )}
+          {links.length === 0 && !linkForm && <p className="muted small">هنوز پیوندی به بحث‌های بیرون از اینجا نیامده.</p>}
+          <ul className="note-list">
+            {links.map((n) => (
+              <li key={n.id} className="note note-link">
+                <a className="link-title" href={n.url} target="_blank" rel="noopener noreferrer nofollow ugc">
+                  <span className="note-kind">{linkSite(n.url)}</span>
+                  <span>{n.source || linkSite(n.url)} ↗</span>
+                </a>
+                <p className="link-body">{n.body}</p>
+                <div className="note-foot">
+                  <UpButton item={n} vote={(on) => api.voteNote(n.id, on)}
+                    onChange={(x) => setWord((w) => ({ ...w, notes: w.notes.map((y) => (y.id === x.id ? x : y)) }))} />
+                  <span className="muted small">
+                    {n.author && <Link to={`/u/${n.author.username}`}>{n.author.displayName}</Link>}{n.editedAt && ' · ویرایش‌شده'}
+                  </span>
+                  {user && (
+                    <More label="کارهای این پیوند">
+                      {(n.mine || modTalk) && <button onClick={() => setLinkForm({ id: n.id, url: n.url, source: n.source, body: n.body })}>ویرایش</button>}
+                      {(n.mine || modTalk) && <button className="danger" onClick={() => removeNote(n)}>پاک کن</button>}
+                      {!n.mine && <button onClick={() => setReporting({ note: n })}>گزارش</button>}
+                    </More>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="wp-notes">
