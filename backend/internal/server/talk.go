@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/ghandeparsi/api/internal/store"
@@ -38,8 +39,13 @@ func (s *Server) handleComments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Same visibility as the word itself.
-	if _, err := s.st.GetWord(r.Context(), id, viewerID(r), currentUser(r).Can("words.moderate") || currentUser(r).Can("reports.manage")); err != nil {
+	word, err := s.st.GetWord(r.Context(), id, viewerID(r), currentUser(r).Can("words.moderate") || currentUser(r).Can("reports.manage"))
+	if err != nil {
 		s.done(w, err)
+		return
+	}
+	if word.Adult && !seesAdult(r) {
+		writeErr(w, 403, "این واژه ۱۸+ است")
 		return
 	}
 	list, err := s.st.Comments(r.Context(), id, viewerID(r))
@@ -136,31 +142,48 @@ type noteReq struct {
 	Kind   string `json:"kind"`
 	Body   string `json:"body"`
 	Source string `json:"source"`
+	URL    string `json:"url"`
 }
 
-func readNote(w http.ResponseWriter, r *http.Request) (kind, body, source string, ok bool) {
+// CleanNoteURL accepts only plain http(s) addresses; "" means invalid.
+func CleanNoteURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || len(raw) > 500 {
+		return ""
+	}
+	return u.String()
+}
+
+func readNote(w http.ResponseWriter, r *http.Request) (n noteReq, ok bool) {
 	var req noteReq
 	if !readJSON(w, r, &req) {
 		return
 	}
-	kind, body, source = req.Kind, cleanParagraph(req.Body), cleanText(req.Source)
-	if !store.NoteKinds[kind] {
+	n = noteReq{Kind: req.Kind, Body: cleanParagraph(req.Body), Source: cleanText(req.Source)}
+	if !store.NoteKinds[n.Kind] {
 		writeErr(w, 400, "نوع را انتخاب کن")
 		return
 	}
-	if n := runeLen(body); n < 1 || n > 600 {
+	if n.Kind == "link" {
+		if n.URL = CleanNoteURL(req.URL); n.URL == "" {
+			writeErr(w, 400, "نشانی پیوند درست نیست (باید با https:// شروع شود)")
+			return
+		}
+	}
+	if c := runeLen(n.Body); c < 1 || c > 600 {
 		writeErr(w, 400, "متن باید بین ۱ تا ۶۰۰ نویسه باشد")
 		return
 	}
-	if strings.Count(body, "\n") > 8 {
+	if strings.Count(n.Body, "\n") > 8 {
 		writeErr(w, 400, "حداکثر ۸ سطر")
 		return
 	}
-	if runeLen(source) > 120 {
+	if runeLen(n.Source) > 120 {
 		writeErr(w, 400, "منبع حداکثر ۱۲۰ نویسه است")
 		return
 	}
-	return kind, body, source, true
+	return n, true
 }
 
 func (s *Server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
@@ -169,16 +192,16 @@ func (s *Server) handleCreateNote(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "پیدا نشد")
 		return
 	}
-	kind, body, source, ok := readNote(w, r)
+	n, ok := readNote(w, r)
 	if !ok {
 		return
 	}
-	id, err := s.st.CreateNote(r.Context(), currentUser(r).ID, wordID, kind, body, source)
+	id, err := s.st.CreateNote(r.Context(), currentUser(r).ID, wordID, n.Kind, n.Body, n.Source, n.URL)
 	if err != nil {
 		s.done(w, err)
 		return
 	}
-	if err := s.st.OnNewNote(r.Context(), wordID, currentUser(r).ID, snippet(body)); err != nil {
+	if err := s.st.OnNewNote(r.Context(), wordID, currentUser(r).ID, snippet(n.Body)); err != nil {
 		slog.Error("note notifications", "err", err)
 	}
 	writeJSON(w, 201, map[string]int64{"id": id})
@@ -190,15 +213,15 @@ func (s *Server) handleEditNote(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 404, "پیدا نشد")
 		return
 	}
-	kind, body, source, ok := readNote(w, r)
+	n, ok := readNote(w, r)
 	if !ok {
 		return
 	}
 	u := currentUser(r)
-	err := s.st.EditNote(r.Context(), id, u.ID, false, kind, body, source)
+	err := s.st.EditNote(r.Context(), id, u.ID, false, n.Kind, n.Body, n.Source, n.URL)
 	if errors.Is(err, store.ErrForbidden) && u.Can("talk.moderate") {
-		if err = s.st.EditNote(r.Context(), id, u.ID, true, kind, body, source); err == nil {
-			s.audit(r, "note.edit", "note", id, snippet(body))
+		if err = s.st.EditNote(r.Context(), id, u.ID, true, n.Kind, n.Body, n.Source, n.URL); err == nil {
+			s.audit(r, "note.edit", "note", id, snippet(n.Body))
 		}
 	}
 	s.talkErr(w, err)

@@ -60,6 +60,7 @@ export const api = {
   editWord: (id, b) => request('PATCH', `/words/${id}`, b),
   editSuggestion: (id, b) => request('PATCH', `/suggestions/${id}`, b),
   follow: (id, on) => request(on ? 'PUT' : 'DELETE', `/words/${id}/follow`),
+  setAdult: (value) => request('PUT', '/adult', { value }),
   notifications: () => request('GET', '/notifications'),
   unread: () => request('GET', '/notifications/unread'),
   markRead: (ids = []) => request('POST', '/notifications/read', { ids }),
@@ -102,6 +103,8 @@ export const api = {
     log: (offset = 0) => request('GET', `/admin/log?offset=${offset}`),
     words: (q = '') => request('GET', `/admin/words?q=${encodeURIComponent(q)}`),
     hideWord: (id, hidden) => request('POST', `/admin/words/${id}/hide`, { hidden }),
+    setWordAdult: (id, value) => request('PUT', `/admin/words/${id}/adult`, { value }),
+    setSuggestionAdult: (id, value) => request('PUT', `/admin/suggestions/${id}/adult`, { value }),
     editWord: (id, b) => request('PATCH', `/admin/words/${id}`, b),
     deleteWord: (id) => request('DELETE', `/admin/words/${id}`),
     deleteSuggestion: (id) => request('DELETE', `/admin/suggestions/${id}`),
@@ -135,6 +138,30 @@ export const PERMISSIONS = {
   'queue.manage': 'صف انتشار و تعداد روزانه',
   'messages.read': 'خواندن پیام‌های تماس',
   'images.manage': 'کتابخانه‌ی تصویرهای کارت',
+}
+
+// Where an earlier discussion lives, from its address. Anything unknown shows its domain.
+const LINK_SITES = [
+  [/(^|\.)(x|twitter)\.com$/, 'ایکس'],
+  [/(^|\.)instagram\.com$/, 'اینستاگرام'],
+  [/(^|\.)(t\.me|telegram\.me)$/, 'تلگرام'],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, 'یوتیوب'],
+  [/(^|\.)aparat\.com$/, 'آپارات'],
+  [/(^|\.)reddit\.com$/, 'ردیت'],
+  [/(^|\.)abadis\.ir$/, 'آبادیس'],
+  [/(^|\.)vajehyab\.com$/, 'واژه‌یاب'],
+  [/(^|\.)apll\.ir$/, 'فرهنگستان'],
+  [/(^|\.)wikipedia\.org$/, 'ویکی‌پدیا'],
+]
+
+export function linkSite(url) {
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, '')
+    const hit = LINK_SITES.find(([re]) => re.test(host))
+    return hit ? hit[1] : host
+  } catch {
+    return ''
+  }
 }
 
 export const NOTE_KINDS = {

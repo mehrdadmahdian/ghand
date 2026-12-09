@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom'
 import { api, NOTIFY_KINDS } from '../api'
 import { useAuth } from '../auth'
 import { THEMES, ThemePicker, useTheme } from '../theme'
+import { useAdult } from '../components/adult'
 
 export default function Settings() {
   const { user } = useAuth()
   const { choice, site, setChoice } = useTheme()
+  const adult = useAdult()
   const [data, setData] = useState(null)
   const [msg, setMsg] = useState('')
   useEffect(() => { if (user) api.notifyPrefs().then(setData) }, [user?.id])
@@ -58,6 +60,14 @@ export default function Settings() {
         <h2 className="section-title">طرح رنگی</h2>
         <p className="muted">سایت را با کدام رنگ‌ها می‌بینی. انتخابت روی حسابت ذخیره می‌شود و در هر دستگاهی که وارد شوی همین را می‌بینی.</p>
         <ThemePicker withDefault value={choice} siteLabel={THEMES[site]?.label} onPick={(t) => setChoice(t)} />
+      </section>
+      <section className="settings-block">
+        <h2 className="section-title">واژه‌های ۱۸+</h2>
+        <label className="adult-toggle">
+          <input type="checkbox" checked={adult.ok} onChange={() => adult.set(!adult.ok).catch((e) => setMsg(e.message))} />
+          ۱۸ سال یا بیشتر دارم و این واژه‌ها را می‌بینم
+        </label>
+        <p className="muted small">سن کسی بررسی نمی‌شود؛ همین گفته‌ی خودت است.</p>
       </section>
       <section className="settings-block">
         <h2 className="section-title">نمایه</h2>

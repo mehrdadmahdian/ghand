@@ -108,7 +108,7 @@ func (s *Server) handleAdminBlock(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleAdminWords(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	offset, _ := strconv.Atoi(q.Get("offset"))
-	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: "new", Query: cleanText(q.Get("q")), Limit: 50, Offset: max(0, offset), IncludeHidden: true})
+	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: "new", Query: cleanText(q.Get("q")), Limit: 50, Offset: max(0, offset), IncludeHidden: true, ShowAdult: true})
 	if err != nil {
 		s.internal(w, err)
 		return

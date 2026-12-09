@@ -24,6 +24,7 @@ type User struct {
 	BlockedAt     *time.Time `json:"-"`
 	RoleID        *int64     `json:"-"`
 	Theme         string     `json:"-"` // colour theme the person picked; '' = site default
+	AdultOK       bool       `json:"-"` // said they are 18 or older (self-declared)
 	// Filled from the user's staff role by LoadPermissions.
 	RoleName    string   `json:"-"`
 	Permissions []string `json:"-"`
@@ -53,11 +54,11 @@ func (u *User) Can(perm string) bool {
 
 func (u *User) IsBlocked() bool { return u != nil && u.BlockedAt != nil }
 
-const userCols = `id, email, email_verified, password_hash, google_sub, username, display_name, bio, avatar_url, created_at, role, blocked_at, role_id, theme`
+const userCols = `id, email, email_verified, password_hash, google_sub, username, display_name, bio, avatar_url, created_at, role, blocked_at, role_id, theme, adult_ok`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	u := &User{}
-	err := row.Scan(&u.ID, &u.Email, &u.EmailVerified, &u.PasswordHash, &u.GoogleSub, &u.Username, &u.DisplayName, &u.Bio, &u.AvatarURL, &u.CreatedAt, &u.Role, &u.BlockedAt, &u.RoleID, &u.Theme)
+	err := row.Scan(&u.ID, &u.Email, &u.EmailVerified, &u.PasswordHash, &u.GoogleSub, &u.Username, &u.DisplayName, &u.Bio, &u.AvatarURL, &u.CreatedAt, &u.Role, &u.BlockedAt, &u.RoleID, &u.Theme, &u.AdultOK)
 	if err != nil {
 		return nil, notFound(err)
 	}

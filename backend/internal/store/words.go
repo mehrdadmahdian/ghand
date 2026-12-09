@@ -20,6 +20,8 @@ type Suggestion struct {
 	Note       string     `json:"note"`
 	Example    string     `json:"example"` // the suggestion used in a full sentence
 	IsOfficial bool       `json:"isOfficial"`
+	Adult      bool       `json:"adult,omitempty"` // shown only to people who said they are 18+
+	WordAdult  bool       `json:"-"`
 	Author     *Author    `json:"author"`
 	Score      int        `json:"score"`
 	Up         int        `json:"up"`
@@ -66,6 +68,8 @@ type Word struct {
 	Following    bool   `json:"following"`
 	CommentCount int    `json:"commentCount"`
 	Notes        []Note `json:"notes,omitempty"`
+	Adult        bool   `json:"adult,omitempty"`       // 18+: shown only to people who said they are 18 or older
+	AdultHidden  int    `json:"adultHidden,omitempty"` // 18+ suggestions left out for this viewer
 }
 
 func author(username, name, avatar *string) *Author {
@@ -88,6 +92,8 @@ type ListOpts struct {
 	Limit     int
 	Offset    int
 	CreatedBy int64
+	// Include 18+ words (the viewer said they are 18 or older, or is staff).
+	ShowAdult bool
 	// Admin views include hidden words.
 	IncludeHidden bool
 	Kind          string // "" | "find" | "coin"
@@ -160,7 +166,7 @@ func (s *Store) ListWords(ctx context.Context, o ListOpts) ([]Word, error) {
 WHERE ($1 = '' OR w.term ILIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id AND s.text ILIKE '%' || $1 || '%'))
   AND ($2 = 0 OR w.created_by = $2)
   AND ($5 OR w.hidden_at IS NULL)
-  AND w.queued_pos IS NULL
+  AND w.queued_pos IS NULL` + adultFilter(o.ShowAdult) + `
   AND ($6 = '' OR w.kind = $6)
   AND ($7 <> 'empty' OR (NOT EXISTS (SELECT 1 FROM no_need_votes x WHERE x.word_id = w.id) AND NOT EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id)))
   AND ($7 <> 'noneed' OR ` + noNeedLeads + `)
@@ -187,7 +193,13 @@ ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 		}
 		out = append(out, w)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if !o.ShowAdult {
+		return out, s.StripAdultTops(ctx, out)
+	}
+	return out, nil
 }
 
 // GetWord returns a word with its suggestions. Hidden words are returned only
@@ -210,6 +222,9 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 	if topText != nil {
 		w.Top = &TopAlt{Text: *topText, Score: *topScore}
 	}
+	if err := s.DB.QueryRow(ctx, `SELECT adult FROM words WHERE id=$1`, id).Scan(&w.Adult); err != nil {
+		return nil, err
+	}
 	if w.Senses, err = s.senses(ctx, &w, viewerID); err != nil {
 		return nil, err
 	}
@@ -222,7 +237,7 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 
 func (s *Store) suggestions(ctx context.Context, where string, arg, viewerID int64) ([]Suggestion, error) {
 	rows, err := s.DB.Query(ctx, `
-SELECT s.id, s.word_id, s.sense_id, w.term, s.text, s.note, s.example, s.is_official, s.created_at, s.edited_at,
+SELECT s.id, s.word_id, s.sense_id, w.term, s.text, s.note, s.example, s.is_official, s.adult, w.adult, s.created_at, s.edited_at,
        u.username, u.display_name, u.avatar_url,
        COALESCE(SUM(v.value), 0)::int,
        COUNT(v.*) FILTER (WHERE v.value = 1)::int,
@@ -233,8 +248,8 @@ JOIN words w ON w.id = s.word_id
 LEFT JOIN users u ON u.id = s.created_by
 LEFT JOIN votes v ON v.suggestion_id = s.id
 WHERE `+where+`
-GROUP BY s.id, w.term, u.id
-ORDER BY 14 DESC, s.is_official DESC, s.created_at ASC
+GROUP BY s.id, w.term, w.adult, u.id
+ORDER BY 16 DESC, s.is_official DESC, s.created_at ASC
 LIMIT 200`, arg, viewerID)
 	if err != nil {
 		return nil, err
@@ -244,7 +259,7 @@ LIMIT 200`, arg, viewerID)
 	for rows.Next() {
 		var sg Suggestion
 		var un, dn, av *string
-		if err := rows.Scan(&sg.ID, &sg.WordID, &sg.SenseID, &sg.WordTerm, &sg.Text, &sg.Note, &sg.Example, &sg.IsOfficial, &sg.CreatedAt, &sg.EditedAt, &un, &dn, &av, &sg.Score, &sg.Up, &sg.Down, &sg.MyVote); err != nil {
+		if err := rows.Scan(&sg.ID, &sg.WordID, &sg.SenseID, &sg.WordTerm, &sg.Text, &sg.Note, &sg.Example, &sg.IsOfficial, &sg.Adult, &sg.WordAdult, &sg.CreatedAt, &sg.EditedAt, &un, &dn, &av, &sg.Score, &sg.Up, &sg.Down, &sg.MyVote); err != nil {
 			return nil, err
 		}
 		sg.Author = author(un, dn, av)
@@ -340,13 +355,13 @@ type FilterCounts struct {
 	NoNeed int `json:"noNeed"`
 }
 
-func (s *Store) FilterCounts(ctx context.Context) (FilterCounts, error) {
+func (s *Store) FilterCounts(ctx context.Context, showAdult bool) (FilterCounts, error) {
 	var c FilterCounts
 	err := s.DB.QueryRow(ctx, `SELECT
 		count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM no_need_votes x WHERE x.word_id = w.id) AND NOT EXISTS (SELECT 1 FROM suggestions s WHERE s.word_id = w.id)),
 		count(*) FILTER (WHERE `+noNeedLeads+`)
 		FROM words w `+mainSenseJoins+`
-		WHERE w.hidden_at IS NULL AND w.queued_pos IS NULL`).Scan(&c.Empty, &c.NoNeed)
+		WHERE w.hidden_at IS NULL AND w.queued_pos IS NULL`+adultFilter(showAdult)).Scan(&c.Empty, &c.NoNeed)
 	return c, err
 }
 

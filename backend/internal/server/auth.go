@@ -69,6 +69,7 @@ type meUser struct {
 	RoleName     string   `json:"roleName,omitempty"`
 	Permissions  []string `json:"permissions,omitempty"`
 	Theme        string   `json:"theme"`
+	AdultOK      bool     `json:"adultOk"`
 }
 
 type meResponse struct {
@@ -79,7 +80,7 @@ func me(u *store.User) meResponse {
 	if u == nil {
 		return meResponse{}
 	}
-	m := &meUser{User: u, Email: u.Email, IsAdmin: u.IsStaff(), IsSuperAdmin: u.IsAdmin(), RoleName: u.RoleName, Permissions: u.Permissions, Theme: u.Theme}
+	m := &meUser{User: u, Email: u.Email, IsAdmin: u.IsStaff(), IsSuperAdmin: u.IsAdmin(), RoleName: u.RoleName, Permissions: u.Permissions, Theme: u.Theme, AdultOK: u.AdultOK}
 	if u.IsAdmin() {
 		m.Permissions = store.Permissions
 	}
