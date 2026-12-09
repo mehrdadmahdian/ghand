@@ -185,6 +185,10 @@ func (s *Server) handleCreateWord(w http.ResponseWriter, r *http.Request) {
 		}
 		alts = append(alts, a)
 	}
+	if len(alts) == 0 {
+		writeErr(w, 400, "یک معادل فارسی پیشنهاد بده")
+		return
+	}
 	if !validCardColor(req.CardColor) || !cardPatterns[req.CardPattern] {
 		writeErr(w, 400, "این طرح در فهرست نیست")
 		return
