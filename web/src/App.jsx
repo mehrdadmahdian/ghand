@@ -14,6 +14,7 @@ import Admin from './pages/Admin'
 import { SubscribeConfirm, Unsubscribe } from './pages/Subscription'
 import Notifications from './pages/Notifications'
 import Settings from './pages/Settings'
+import { ForgotPassword, ResetPassword, VerifyEmail } from './pages/Recovery'
 import { api } from './api'
 
 // Bell with the number of unread notifications; checks once a minute.
@@ -150,6 +151,22 @@ function Footer() {
   )
 }
 
+// Shown to a signed-in person whose address isn't confirmed yet.
+function VerifyBanner() {
+  const { user } = useAuth()
+  const [sent, setSent] = useState(false)
+  const [err, setErr] = useState('')
+  if (!user || user.emailVerified) return null
+  const resend = () => api.resendVerify().then(() => setSent(true)).catch((e) => setErr(e.message))
+  return (
+    <div className="verify-banner" role="status">
+      <span>ایمیلت هنوز تأیید نشده. برای رأی دادن و پیشنهاد باید تأییدش کنی.</span>
+      {sent ? <span> پیوند تازه فرستاده شد.</span> : <button className="link" onClick={resend}>ارسال دوباره</button>}
+      {err && <span className="form-error">{err}</span>}
+    </div>
+  )
+}
+
 function ScrollTop() {
   const { pathname } = useLocation()
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
@@ -161,6 +178,7 @@ export default function App() {
     <>
       <ScrollTop />
       <Header />
+      <VerifyBanner />
       <main className="container">
         <Routes>
           <Route path="/" element={<Home />} />
@@ -177,6 +195,9 @@ export default function App() {
           <Route path="/admin/*" element={<Admin />} />
           <Route path="/subscribe/confirm" element={<SubscribeConfirm />} />
           <Route path="/unsubscribe" element={<Unsubscribe />} />
+          <Route path="/verify" element={<VerifyEmail />} />
+          <Route path="/forgot" element={<ForgotPassword />} />
+          <Route path="/reset" element={<ResetPassword />} />
           <Route path="*" element={<div className="empty">این صفحه پیدا نشد. <Link to="/">بازگشت به صفحه‌ی اصلی</Link></div>} />
         </Routes>
       </main>

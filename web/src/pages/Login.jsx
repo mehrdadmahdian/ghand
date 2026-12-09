@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { Logo } from '../components/ui'
@@ -70,6 +70,12 @@ export default function Login() {
           {err && <p className="form-error">{err}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy ? '…' : mode === 'login' ? 'ورود' : 'ساخت حساب'}</button>
         </form>
+
+        {mode === 'login' && (
+          <p className="muted center-text switch">
+            <Link to="/forgot">گذرواژه‌ام را فراموش کرده‌ام</Link>
+          </p>
+        )}
 
         <p className="muted center-text switch">
           {mode === 'login' ? 'حساب نداری؟ ' : 'حساب داری؟ '}

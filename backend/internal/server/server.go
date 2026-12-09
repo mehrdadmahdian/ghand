@@ -59,6 +59,10 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/auth/login", s.limit(s.authLimit, s.handleLogin))
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", s.handleMe)
+	mux.Handle("POST /api/auth/verify", s.limit(s.authLimit, s.handleVerifyEmail))
+	mux.Handle("POST /api/auth/verify/resend", s.requireUser(s.limit(s.authLimit, s.handleResendVerify)))
+	mux.Handle("POST /api/auth/forgot", s.limit(s.authLimit, s.handleForgot))
+	mux.Handle("POST /api/auth/reset", s.limit(s.authLimit, s.handleReset))
 	mux.Handle("GET /api/auth/google/start", s.limit(s.authLimit, s.handleGoogleStart))
 	mux.HandleFunc("GET /api/auth/google/callback", s.handleGoogleCallback)
 
