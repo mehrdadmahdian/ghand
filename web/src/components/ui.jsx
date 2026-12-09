@@ -176,8 +176,9 @@ function useVote(suggestion, onChange) {
     setBusy(true)
     try {
       await api.vote(prev.id, next)
-    } catch {
+    } catch (e) {
       onChange(prev)
+      if (e.status === 403) window.alert(e.message)
     } finally {
       setBusy(false)
     }

@@ -518,7 +518,9 @@ export default function WordPage() {
 
         <div className="wp-add">
           <h3>{coin ? 'واژه‌ی پیشنهادی تو' : 'معادل پیشنهادی تو'}</h3>
-          {user ? (
+          {user && !user.emailVerified ? (
+            <p className="muted">برای پیشنهاد دادن اول ایمیلت را تأیید کن (پیوند بالای صفحه).</p>
+          ) : user ? (
             <form onSubmit={submit} className="wp-form">
               <div className="wp-form-row">
                 <input className="input" value={text} onChange={(e) => setText(e.target.value)} placeholder={coin ? 'واژه یا عبارت تازه' : 'یک واژه یا یک عبارت'} maxLength={60} required />

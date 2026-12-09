@@ -160,3 +160,15 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(204)
 }
+
+// requireVerified lets only people with a confirmed address vote or suggest
+// (launch item 2). Use it after requireUser.
+func (s *Server) requireVerified(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if u := currentUser(r); u != nil && !u.EmailVerified {
+			writeErr(w, 403, "اول ایمیلت را تأیید کن؛ پیوندش را در ایمیل خوش‌آمد پیدا می‌کنی.")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
