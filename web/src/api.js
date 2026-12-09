@@ -63,6 +63,7 @@ export const api = {
   vote: (id, value) => request('PUT', `/suggestions/${id}/vote`, { value }),
   profile: (username) => request('GET', `/users/${encodeURIComponent(username)}`),
   updateMe: (b) => request('PATCH', '/me', b),
+  deleteAccount: (email) => request('DELETE', '/me', { email }),
   editWord: (id, b) => request('PATCH', `/words/${id}`, b),
   editSuggestion: (id, b) => request('PATCH', `/suggestions/${id}`, b),
   follow: (id, on) => request(on ? 'PUT' : 'DELETE', `/words/${id}/follow`),
