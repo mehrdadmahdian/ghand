@@ -597,8 +597,12 @@ const SHARE_WHAT = [
   { key: 'link', label: 'فقط پیوند' },
 ]
 
-export function ShareSheet({ word, onClose, onStyleSaved }) {
+export function ShareSheet({ word: wordIn, pick, onClose, onStyleSaved }) {
   const { user } = useAuth()
+  // A suggestion's author can make a card whose answer is their own suggestion.
+  const word = pick
+    ? { ...wordIn, suggestions: [pick, ...(wordIn.suggestions || []).filter((x) => x.id !== pick.id)] }
+    : wordIn
   const canvasRef = useRef(null)
   const fileRef = useRef(null)
   const [format, setFormat] = useState(FORMATS[0])
