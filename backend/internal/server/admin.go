@@ -72,7 +72,7 @@ func (s *Server) handleAdminResolveReport(w http.ResponseWriter, r *http.Request
 func (s *Server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 	filter := r.URL.Query().Get("filter")
-	if filter != "staff" && filter != "blocked" {
+	if filter != "staff" && filter != "blocked" && filter != "flagged" {
 		filter = ""
 	}
 	users, err := s.st.ListUsers(r.Context(), cleanText(r.URL.Query().Get("q")), filter, 50, max(0, offset))
@@ -182,4 +182,33 @@ func (s *Server) done(w http.ResponseWriter, err error) {
 	default:
 		s.internal(w, err)
 	}
+}
+
+// handleAdminFlagUser marks or unmarks an account as suspicious, with a reason.
+func (s *Server) handleAdminFlagUser(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(r)
+	if !ok {
+		writeErr(w, 404, "پیدا نشد")
+		return
+	}
+	var req struct {
+		Flagged bool   `json:"flagged"`
+		Note    string `json:"note"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	note := cleanText(req.Note)
+	if runeLen(note) > 200 {
+		writeErr(w, 400, "دلیل حداکثر ۲۰۰ نویسه است")
+		return
+	}
+	if !s.canTouchUser(w, r, id) {
+		return
+	}
+	err := s.st.SetUserFlag(r.Context(), id, req.Flagged, note)
+	if err == nil {
+		s.audit(r, map[bool]string{true: "user.flag", false: "user.unflag"}[req.Flagged], "user", id, note)
+	}
+	s.done(w, err)
 }

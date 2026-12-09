@@ -115,6 +115,14 @@ function Reports() {
                   <span className="chip chip-warn">{REPORT_REASONS[r.reason]}</span>
                   {r.openForWord > 1 && <span className="chip">{faNum(r.openForWord)} گزارش باز</span>}
                 </div>
+                {r.status !== 'open' && (
+                  <p className="muted small">
+                    {r.status === 'dismissed' ? 'ردشد' : 'رسیدگی شد'}
+                    {r.resolvedBy && <> توسط <Link to={`/u/${r.resolvedBy.username}`}>{r.resolvedBy.displayName}</Link></>}
+                    {r.resolvedAt && <> · {timeAgo(r.resolvedAt)}</>}
+                    {r.wordHidden && ' · واژه پنهان شد'}
+                  </p>
+                )}
                 {(r.comment || r.noteBody) && <p className="admin-quote">{r.comment || r.noteBody}</p>}
                 {r.note && <p className="admin-note">«{r.note}»</p>}
                 <p className="muted small">
@@ -176,6 +184,7 @@ function UserRow({ u, me, roles, reload, act }) {
           {u.role === 'admin' && <span className="chip chip-official">مدیر اصلی</span>}
           {u.roleName && <span className="chip chip-official">{u.roleName}</span>}
           {u.blockedAt && <span className="chip chip-hidden">مسدود</span>}
+          {u.flaggedAt && <span className="chip chip-warn" title={u.flagNote || undefined}>مشکوک</span>}
           {u.google && <span className="chip">گوگل</span>}
         </div>
         <p className="muted small"><span dir="ltr">{u.email}</span> · عضو از {timeAgo(u.createdAt)}</p>
@@ -216,6 +225,7 @@ function UserRow({ u, me, roles, reload, act }) {
             <div className="admin-actions-grid">
               <button className="btn btn-sm btn-ghost" onClick={() => setEdit({ displayName: u.displayName, bio: u.bio || '', clearAvatar: false })}>ویرایش نام و معرفی</button>
               <button className="btn btn-sm btn-ghost" onClick={() => act(`${name} از همه‌ی دستگاه‌ها بیرون برود؟`, () => api.admin.signOut(u.id), 'از همه‌جا بیرون رفت.')}>خروج از همه‌جا</button>
+              <FlagControl user={u} onDone={act} />
               <button className={`btn btn-sm ${u.blockedAt ? 'btn-ghost' : 'btn-danger'}`}
                 onClick={() => act(u.blockedAt ? null : `${name} مسدود شود؟ از همه‌جا بیرون می‌رود و دیگر نمی‌تواند وارد شود.`, () => api.admin.block(u.id, !u.blockedAt), u.blockedAt ? 'مسدودی برداشته شد.' : 'مسدود شد.')}>
                 {u.blockedAt ? 'رفع مسدودی' : 'مسدود کن'}
@@ -229,6 +239,25 @@ function UserRow({ u, me, roles, reload, act }) {
         </div>
       )}
     </div>
+  )
+}
+
+// Marks an account as suspicious with a short reason, or clears the mark.
+function FlagControl({ user: u, onDone }) {
+  const [note, setNote] = useState('')
+  if (u.flaggedAt) {
+    return (
+      <span className="flag-control">
+        {u.flagNote && <span className="muted small">«{u.flagNote}»</span>}
+        <button className="btn btn-sm btn-ghost" onClick={() => onDone(null, () => api.admin.flagUser(u.id, false), 'نشانه برداشته شد.')}>برداشتن نشانه</button>
+      </span>
+    )
+  }
+  return (
+    <form className="flag-control" onSubmit={(e) => { e.preventDefault(); onDone(null, () => api.admin.flagUser(u.id, true, note.trim()), 'نشانه گذاشته شد.'); setNote('') }}>
+      <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="دلیل مشکوک بودن (اختیاری)" aria-label="دلیل مشکوک بودن" />
+      <button className="btn btn-sm btn-ghost">نشانه‌گذاری مشکوک</button>
+    </form>
   )
 }
 
@@ -246,7 +275,7 @@ function Users() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="نام، شناسه یا ایمیل" />
         </label>
         <div className="chips-row">
-          {[['', 'همه'], ['staff', 'مدیرها'], ['blocked', 'مسدودها']].map(([k, l]) => (
+          {[['', 'همه'], ['staff', 'مدیرها'], ['blocked', 'مسدودها'], ['flagged', 'مشکوک‌ها']].map(([k, l]) => (
             <button key={k} className={`chip-btn ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>{l}</button>
           ))}
         </div>
@@ -471,6 +500,7 @@ const LOG_LABELS = {
   'note.edit': 'شعر یا نقل‌قولی را ویرایش کرد', 'note.delete': 'شعر یا نقل‌قولی را پاک کرد',
   'owner.word_edit': 'واژه‌ی خودش را ویرایش کرد', 'owner.suggestion_edit': 'پیشنهاد خودش را ویرایش کرد',
   'user.block': 'مسدود کرد', 'user.unblock': 'مسدودی را برداشت', 'user.signout': 'از همه‌جا بیرون کرد',
+  'user.flag': 'حساب را مشکوک نشانه‌گذاری کرد', 'user.unflag': 'نشانه‌ی مشکوک را برداشت',
   'user.edit': 'نمایه را ویرایش کرد', 'user.wipe_votes': 'رأی‌ها را پاک کرد', 'user.delete_content': 'نوشته‌ها را پاک کرد',
   'user.delete': 'حساب را حذف کرد', 'user.role': 'نقش را عوض کرد',
   'word.hide': 'واژه را پنهان کرد', 'word.show': 'واژه را دوباره نشان داد', 'word.edit': 'واژه را ویرایش کرد',

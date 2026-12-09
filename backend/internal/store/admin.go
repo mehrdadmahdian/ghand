@@ -19,6 +19,7 @@ type Report struct {
 	NoteID       *int64     `json:"noteId"`
 	NoteBody     *string    `json:"noteBody"`
 	Reporter     *Author    `json:"reporter"`
+	ResolvedBy   *Author    `json:"resolvedBy"` // who closed the report, when it is closed
 	Reason       string     `json:"reason"`
 	Note         string     `json:"note"`
 	Status       string     `json:"status"`
@@ -56,13 +57,15 @@ func (s *Store) ListReports(ctx context.Context, status string, limit int) ([]Re
 	rows, err := s.DB.Query(ctx, `
 SELECT r.id, r.word_id, w.term, w.hidden_at IS NOT NULL, r.suggestion_id, sg.text, r.comment_id, c.body, r.note_id, wn.body,
        u.username, u.display_name, u.avatar_url, r.reason, r.note, r.status, r.created_at, r.resolved_at,
-       (SELECT count(*) FROM reports r2 WHERE r2.word_id = r.word_id AND r2.status = 'open')::int
+       (SELECT count(*) FROM reports r2 WHERE r2.word_id = r.word_id AND r2.status = 'open')::int,
+       ru.username, ru.display_name, ru.avatar_url
 FROM reports r
 JOIN words w ON w.id = r.word_id
 LEFT JOIN suggestions sg ON sg.id = r.suggestion_id
 LEFT JOIN comments c ON c.id = r.comment_id
 LEFT JOIN word_notes wn ON wn.id = r.note_id
 LEFT JOIN users u ON u.id = r.reporter_id
+LEFT JOIN users ru ON ru.id = r.resolved_by
 WHERE ($1 = '' OR r.status = $1)
 ORDER BY r.created_at DESC LIMIT $2`, status, limit)
 	if err != nil {
@@ -72,12 +75,13 @@ ORDER BY r.created_at DESC LIMIT $2`, status, limit)
 	out := []Report{}
 	for rows.Next() {
 		var r Report
-		var un, dn, av *string
+		var un, dn, av, run, rdn, rav *string
 		if err := rows.Scan(&r.ID, &r.WordID, &r.WordTerm, &r.WordHidden, &r.SuggestionID, &r.Suggestion, &r.CommentID, &r.Comment, &r.NoteID, &r.NoteBody, &un, &dn, &av,
-			&r.Reason, &r.Note, &r.Status, &r.CreatedAt, &r.ResolvedAt, &r.OpenForWord); err != nil {
+			&r.Reason, &r.Note, &r.Status, &r.CreatedAt, &r.ResolvedAt, &r.OpenForWord, &run, &rdn, &rav); err != nil {
 			return nil, err
 		}
 		r.Reporter = author(un, dn, av)
+		r.ResolvedBy = author(run, rdn, rav)
 		out = append(out, r)
 	}
 	return out, rows.Err()
@@ -138,6 +142,8 @@ type AdminUser struct {
 	Bio         string     `json:"bio"`
 	Google      bool       `json:"google"`
 	BlockedAt   *time.Time `json:"blockedAt"`
+	FlaggedAt   *time.Time `json:"flaggedAt"`
+	FlagNote    string     `json:"flagNote"`
 	CreatedAt   time.Time  `json:"createdAt"`
 	Words       int        `json:"words"`
 	Suggestions int        `json:"suggestions"`
@@ -147,14 +153,14 @@ type AdminUser struct {
 
 func (s *Store) ListUsers(ctx context.Context, q, filter string, limit, offset int) ([]AdminUser, error) {
 	rows, err := s.DB.Query(ctx, `
-SELECT u.id, u.username, u.display_name, u.email, u.avatar_url, u.role, u.role_id, COALESCE(rl.name, ''), u.bio, u.google_sub IS NOT NULL, u.blocked_at, u.created_at,
+SELECT u.id, u.username, u.display_name, u.email, u.avatar_url, u.role, u.role_id, COALESCE(rl.name, ''), u.bio, u.google_sub IS NOT NULL, u.blocked_at, u.flagged_at, u.flag_note, u.created_at,
        (SELECT count(*) FROM words w WHERE w.created_by = u.id)::int,
        (SELECT count(*) FROM suggestions s WHERE s.created_by = u.id)::int,
        (SELECT count(*) FROM votes v WHERE v.user_id = u.id)::int,
        (SELECT count(*) FROM reports r JOIN words w ON w.id = r.word_id WHERE w.created_by = u.id)::int
 FROM users u
 LEFT JOIN roles rl ON rl.id = u.role_id
-WHERE ($4 = '' OR ($4 = 'staff' AND (u.role = 'admin' OR u.role_id IS NOT NULL)) OR ($4 = 'blocked' AND u.blocked_at IS NOT NULL))
+WHERE ($4 = '' OR ($4 = 'staff' AND (u.role = 'admin' OR u.role_id IS NOT NULL)) OR ($4 = 'blocked' AND u.blocked_at IS NOT NULL) OR ($4 = 'flagged' AND u.flagged_at IS NOT NULL))
   AND ($1 = '' OR u.username ILIKE '%'||$1||'%' OR u.display_name ILIKE '%'||$1||'%' OR u.email ILIKE '%'||$1||'%')
 ORDER BY u.created_at DESC LIMIT $2 OFFSET $3`, q, limit, offset, filter)
 	if err != nil {
@@ -164,7 +170,7 @@ ORDER BY u.created_at DESC LIMIT $2 OFFSET $3`, q, limit, offset, filter)
 	out := []AdminUser{}
 	for rows.Next() {
 		var u AdminUser
-		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.AvatarURL, &u.Role, &u.RoleID, &u.RoleName, &u.Bio, &u.Google, &u.BlockedAt, &u.CreatedAt,
+		if err := rows.Scan(&u.ID, &u.Username, &u.DisplayName, &u.Email, &u.AvatarURL, &u.Role, &u.RoleID, &u.RoleName, &u.Bio, &u.Google, &u.BlockedAt, &u.FlaggedAt, &u.FlagNote, &u.CreatedAt,
 			&u.Words, &u.Suggestions, &u.Votes, &u.Reported); err != nil {
 			return nil, err
 		}
@@ -301,4 +307,16 @@ func (s *Store) ResolveByDeletingSuggestion(ctx context.Context, id, adminID int
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// SetUserFlag marks an account as suspicious (with a short reason) or clears the mark.
+func (s *Store) SetUserFlag(ctx context.Context, id int64, on bool, note string) error {
+	tag, err := s.DB.Exec(ctx, `UPDATE users SET
+		flagged_at = CASE WHEN $2 THEN COALESCE(flagged_at, now()) ELSE NULL END,
+		flag_note = CASE WHEN $2 THEN $3 ELSE '' END
+		WHERE id=$1`, id, on, note)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
 }

@@ -435,3 +435,6 @@ input, textarea { font: inherit; color: inherit; }
 
 .near-words ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
 .near-words a { font-weight: 700; }
+
+.flag-control { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; grid-column: 1 / -1; }
+.flag-control .input { flex: 1; min-width: 180px; }
