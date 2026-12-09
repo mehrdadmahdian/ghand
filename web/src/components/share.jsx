@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api, can, cardImageURL, faNum } from '../api'
 import { useAuth } from '../auth'
+import { useDialog } from './dialog'
 
 // Shareable image cards, drawn on a <canvas> in the browser so Persian text is
 // shaped correctly with the same Vazirmatn font as the site.
@@ -677,12 +678,8 @@ export function ShareSheet({ word: wordIn, pick, onClose, onStyleSaved }) {
     return () => { alive = false }
   }, [word, format, color, pattern, photo, libImage])
 
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
-  }, [onClose])
+  const dialogRef = useRef(null)
+  useDialog(dialogRef, onClose)
 
   function pickPhoto(e) {
     const f = e.target.files?.[0]
@@ -760,7 +757,7 @@ export function ShareSheet({ word: wordIn, pick, onClose, onStyleSaved }) {
 
   return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label="هم‌رسانی واژه" onClick={(e) => e.stopPropagation()}>
+      <div ref={dialogRef} tabIndex={-1} className="sheet" role="dialog" aria-modal="true" aria-label="هم‌رسانی واژه" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-grip" aria-hidden />
         <div className="sheet-head">
           <h2>کارت «{word.term}»</h2>
