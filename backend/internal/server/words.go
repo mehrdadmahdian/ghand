@@ -90,7 +90,11 @@ func (s *Server) handleListWords(w http.ResponseWriter, r *http.Request) {
 	if filter != "empty" && filter != "noneed" {
 		filter = ""
 	}
-	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: sort, Query: query, Limit: limit, Offset: offset, Kind: kind, Filter: filter, ShowAdult: seesAdult(r)})
+	cat := strings.ToLower(q.Get("cat"))
+	if !slugRe.MatchString(cat) {
+		cat = ""
+	}
+	words, err := s.st.ListWords(r.Context(), store.ListOpts{Sort: sort, Query: query, Limit: limit, Offset: offset, Kind: kind, Filter: filter, ShowAdult: seesAdult(r), Category: cat})
 	if err != nil {
 		s.internal(w, err)
 		return
