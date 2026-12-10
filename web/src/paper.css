@@ -60,7 +60,9 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
 :focus-visible { outline-color: var(--accent); }
 
 /* Masthead */
-.topbar { background: var(--paper); backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 1px solid var(--rule-strong); }
+.topbar { background: var(--paper); backdrop-filter: none; -webkit-backdrop-filter: none; border-bottom: 0; position: relative; }
+.topbar::after, .footer::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8' viewBox='0 0 16 8'%3E%3Cpath d='M0 4 L8 0 L16 4 L8 8 Z' fill='none' stroke='%231c1a16' stroke-opacity='.35' stroke-width='1'/%3E%3C/svg%3E"); background-size: 16px 8px; pointer-events: none; }
+.footer::before { top: 0; bottom: auto; }
 .brand { font-size: 1.25rem; font-weight: 900; letter-spacing: 0; }
 .topnav a { border-radius: 0; padding: 4px 2px; margin: 0 10px; color: var(--ink-2); border-bottom: 2px solid transparent; }
 .topnav a:hover { background: none; color: var(--ink); }
@@ -111,7 +113,8 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
 /* Logo: an ink block with «ق» next to the name */
 .logo { display: inline-flex; align-items: center; gap: 10px; transition: none; }
 .brand:hover .logo { transform: none; }
-.logo-mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: var(--ink); color: var(--paper); font-weight: 900; font-size: 1.15rem; line-height: 1; padding-top: 2px; }
+.logo-mark { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 3px; background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='34' viewBox='0 0 34 34'%3E%3Cg fill='none' stroke='%23f2ede3' stroke-opacity='.22'%3E%3Cpath d='M17 1 L33 17 L17 33 L1 17 Z'/%3E%3Cpath d='M17 6 L28 17 L17 28 L6 17 Z'/%3E%3C/g%3E%3C/svg%3E") center / 34px 34px no-repeat; color: var(--paper); font-weight: 900; font-size: 1.2rem; line-height: 1; padding-top: 2px; }
+.logo-mark::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 8px; height: 3px; background: var(--accent); }
 .logo-word { font-weight: 900; font-size: 1.2rem; letter-spacing: 0; color: var(--ink); }
 .stats { border-top: 1px solid var(--rule); padding-top: 18px; }
 .sugg { border-radius: 0; border: 0; border-bottom: 1px solid var(--rule); background: transparent; padding: 20px 0; }
@@ -127,7 +130,7 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
 .subscribe { border-radius: 0; border: 0; border-top: 2px solid var(--rule-strong); border-bottom: 1px solid var(--rule); background: transparent; padding: 24px 0; }
 .empty { border-radius: 0; border: 1px dashed var(--rule); }
 /* Footer: same width as the page, two columns, ruled */
-.footer { border-top: 1px solid var(--rule-strong); padding: 36px 0 40px; margin-top: 24px; }
+.footer { border-top: 0; padding: 36px 0 40px; margin-top: 24px; position: relative; }
 .footer-inner { max-width: 1080px; margin: 0 auto; padding: 0 20px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 24px 48px; }
 .footer-brand { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .footer-brand p { margin: 0; color: var(--ink-2); font-size: .92rem; max-width: 30em; }
