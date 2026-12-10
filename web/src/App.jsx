@@ -64,6 +64,7 @@ function Header() {
           <NavLink to="/" end>واژه‌ها</NavLink>
           <NavLink to="/about">درباره</NavLink>
           <NavLink to="/rules">قوانین</NavLink>
+          <NavLink to="/new" className="topnav-cta hide-mobile">+ طرح واژه</NavLink>
         </nav>
 
         <div className="topbar-actions">
@@ -92,9 +93,6 @@ function Header() {
           ) : (
             <Link to="/login" className="btn btn-ghost btn-sm">ورود</Link>
           )}
-          <Link to="/new" className="btn btn-primary btn-sm hide-mobile">
-            طرح واژه
-          </Link>
         </div>
       </div>
     </header>

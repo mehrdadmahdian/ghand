@@ -62,6 +62,7 @@ export function WordCard({ word }) {
       </div>
       <div className="word-card-top">
         <span className="term">{word.term}</span>
+        {word.termEn && <span className="term-en" dir="ltr">{word.termEn}</span>}
         <span className="arrow" aria-hidden>←</span>
         {word.top ? (
           <span className="alt">{word.top.text}</span>
@@ -93,6 +94,12 @@ const META = {
 }
 export const MetaIcon = ({ d }) => <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden className="meta-ico"><path fill="currentColor" d={d} /></svg>
 
+// Long words get a smaller size class so they stay on one line.
+export function termSize(term = '') {
+  const n = [...term].length
+  return n > 18 ? 'very-long' : n > 12 ? 'long' : ''
+}
+
 export function WordTile({ word, size = 'n', hot, fresh }) {
   const tops = word.tops?.length ? word.tops : word.top ? [word.top] : []
   const positive = tops.reduce((n, t) => n + Math.max(0, t.score), 0)
@@ -104,7 +111,10 @@ export function WordTile({ word, size = 'n', hot, fresh }) {
   return (
     <Link to={`/w/${word.id}`} className={`tile tile-${size}`}>
       <div className="tile-top">
-        <span className="tile-term">{word.term}</span>
+        <span className="tile-names">
+          <span className={`tile-term ${termSize(word.term)}`}>{word.term}</span>
+          {word.termEn && <span className="tile-en" dir="ltr">{word.termEn}</span>}
+        </span>
         <span className="tile-badges">
           {hot && <span className="tile-badge hot">داغ</span>}
           {fresh && <span className="tile-badge">تازه</span>}
