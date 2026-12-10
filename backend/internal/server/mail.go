@@ -127,7 +127,7 @@ func (s *Server) sendDigests(ctx context.Context, every time.Duration) {
 			fmt.Fprintf(&b, "• %s (%s)\n  %s/w/%d\n\n", w.Term, kind, s.cfg.AppOrigin, w.ID)
 		}
 		unsub := fmt.Sprintf("%s/unsubscribe?token=%s", s.cfg.AppOrigin, sub.Token)
-		fmt.Fprintf(&b, "—\nقند پارسی\nلغو خبرنامه: %s\n", unsub)
+		fmt.Fprintf(&b, "—\nسخنچه\nلغو خبرنامه: %s\n", unsub)
 		headers := map[string]string{
 			"List-Unsubscribe":      fmt.Sprintf("<%s/api/unsubscribe?token=%s>", s.cfg.AppOrigin, sub.Token),
 			"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",

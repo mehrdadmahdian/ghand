@@ -86,8 +86,8 @@ func (s *Server) handleSubscribe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	link := fmt.Sprintf("%s/subscribe/confirm?token=%s", s.cfg.AppOrigin, sub.Token)
-	body := fmt.Sprintf("سلام،\n\nبرای عضویت در خبرنامه‌ی واژه‌های تازه، این پیوند را باز کن:\n\n%s\n\nاگر این درخواست از طرف تو نبوده، این ایمیل را نادیده بگیر؛ ایمیل دیگری نمی‌فرستیم.\n\n—\nقند پارسی\n", link)
-	if err := s.cfg.Mailer.Send(email, "تأیید عضویت در خبرنامه‌ی قند پارسی", body, nil); err != nil {
+	body := fmt.Sprintf("سلام،\n\nبرای عضویت در خبرنامه‌ی واژه‌های تازه، این پیوند را باز کن:\n\n%s\n\nاگر این درخواست از طرف تو نبوده، این ایمیل را نادیده بگیر؛ ایمیل دیگری نمی‌فرستیم.\n\n—\nسخنچه\n", link)
+	if err := s.cfg.Mailer.Send(email, "تأیید عضویت در خبرنامه‌ی سخنچه", body, nil); err != nil {
 		s.internal(w, err)
 		return
 	}

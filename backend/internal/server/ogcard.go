@@ -281,9 +281,9 @@ func renderOGCard(w *store.Word, origin string, photo *ogPhoto) ([]byte, error) 
 	// Brand, the only place the site name appears.
 	mark := 56.0
 	fillRect(img, right-mark, pad, right, pad+mark, t.mark)
-	qw := lineWidth("ق", faceBlack, 38)
-	drawLine(img, "ق", faceBlack, 38, right-(mark-qw)/2, pad+mark*0.74, t.markFg)
-	drawLine(img, "قند پارسی", faceBold, 32, right-mark-16, pad+mark*0.7, t.fg)
+	qw := lineWidth("س", faceBlack, 38)
+	drawLine(img, "س", faceBlack, 38, right-(mark-qw)/2, pad+mark*0.74, t.markFg)
+	drawLine(img, "سخنچه", faceBold, 32, right-mark-16, pad+mark*0.7, t.fg)
 	fillRect(img, pad, pad+mark+20, right, pad+mark+23, t.fg)
 
 	// Footer: link on the left, call to action on the right.
