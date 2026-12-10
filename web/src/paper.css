@@ -175,3 +175,14 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
 .bg-pick.on { outline: 2px solid var(--ink); outline-offset: 2px; }
 .intents a, .intents button { border-radius: 4px; background: transparent; border: 1px solid var(--rule); box-shadow: none; }
 .card-preview { border-radius: 4px; }
+
+/* Password field with show/hide toggle */
+.pw-field { position: relative; width: 100%; }
+.pw-field .input { padding-inline-end: 76px; }
+.pw-toggle {
+  position: absolute; top: 50%; inset-inline-end: 6px; transform: translateY(-50%);
+  background: transparent; border: 0; box-shadow: none; padding: 6px 10px;
+  font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--ink); cursor: pointer;
+}
+.pw-toggle:hover { text-decoration: underline; }
+.pw-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
