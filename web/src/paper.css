@@ -218,3 +218,36 @@ body {
     linear-gradient(var(--accent), var(--accent)) 28px 28px / 28px 28px no-repeat;
   opacity: .9;
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Elements as tiles: cards, buttons, chips and inputs take the
+   framed-tile look of Persian tilework: a thin outer rule, an inset
+   second rule, and square corners. A small star notch marks the top
+   corner of cards and tiles. Decoration only; no layout moves.
+   ───────────────────────────────────────────────────────────── */
+.card, .tiles > *, .word-card {
+  border: 1px solid var(--rule-strong);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 4px var(--paper), inset 0 0 0 5px var(--rule);
+}
+.card::before, .tiles > *::before, .word-card::before {
+  width: 10px; height: 10px; border-radius: 0; top: -5px; right: -5px;
+  background: var(--accent);
+  transform: rotate(45deg);
+}
+.btn-primary, .btn-light {
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+}
+.btn-primary:hover:not(:disabled), .btn-light:hover { box-shadow: none; transform: none; }
+.chip, .chip-btn, .tile-badge {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--rule-strong);
+}
+.chip-btn.on { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 3px var(--paper); }
+.input {
+  border-radius: 0;
+  border: 1px solid var(--ink);
+  box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px var(--rule);
+}
+.input:focus { border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px var(--accent); }
+.avatar { border-radius: 0; box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--ink); }
