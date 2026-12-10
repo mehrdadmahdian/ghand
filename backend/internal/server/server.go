@@ -24,6 +24,7 @@ type Config struct {
 	Mailer        *Mailer
 	PublishPerDay int    // default for the publishing queue; the admin panel can override it
 	ImageDir      string // where share-card library pictures are stored (a volume)
+	DemoEnabled   bool   // local build only: demo data tools (see demo.Enabled)
 }
 
 type Server struct {
@@ -184,6 +185,11 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/admin/roles/{id}", s.requireSuper(s.handleAdminDeleteRole))
 	mux.Handle("PUT /api/admin/users/{id}/role", s.requireSuper(s.handleAdminAssignRole))
 	mux.Handle("GET /api/admin/log", s.requireSuper(s.handleAdminLog))
+
+	// Demo data, local builds only (demo.Enabled). Seed/wipe answer 404 elsewhere.
+	mux.Handle("GET /api/admin/demo", s.requireSuper(s.handleAdminDemoStatus))
+	mux.Handle("POST /api/admin/demo/seed", s.requireSuper(s.handleAdminDemoSeed))
+	mux.Handle("POST /api/admin/demo/wipe", s.requireSuper(s.handleAdminDemoWipe))
 	mux.Handle("PUT /api/admin/site/theme", s.requireSuper(s.handleAdminSiteTheme))
 
 	return s.recoverer(s.securityHeaders(s.csrf(s.loadUser(mux))))

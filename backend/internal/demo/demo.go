@@ -48,6 +48,13 @@ type Word struct {
 	Suggestions []string `json:"suggestions"`
 }
 
+// Enabled reports whether demo tools may run at all: DEMO_SEED=1 and this is
+// not a live site (no https origin, no secure cookies). The CLI and the admin
+// panel both check it, so demo data can't be created on the real site.
+func Enabled(appOrigin string, secureCookies bool) bool {
+	return os.Getenv("DEMO_SEED") == "1" && !strings.HasPrefix(appOrigin, "https://") && !secureCookies
+}
+
 type Options struct {
 	Users     int
 	WordsFile string // optional JSON array of Word
