@@ -40,6 +40,7 @@ func main() {
 		SecureCookies: env("COOKIE_SECURE", "false") == "true",
 		TrustProxy:    env("TRUST_PROXY", "false") == "true",
 	}
+	cfg.DemoEnabled = demo.Enabled(appOrigin, cfg.SecureCookies)
 	if id, secret := os.Getenv("GOOGLE_CLIENT_ID"), os.Getenv("GOOGLE_CLIENT_SECRET"); id != "" && secret != "" {
 		cfg.Google = &oauth2.Config{
 			ClientID:     id,

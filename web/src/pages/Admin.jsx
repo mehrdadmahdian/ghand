@@ -54,8 +54,49 @@ function useLoad(fn, deps) {
   return [data, reload, err]
 }
 
+// Demo data, local builds only. The server reports enabled:false everywhere
+// else, and then this card is not shown at all.
+function DemoTools({ onDone }) {
+  const [on, setOn] = useState(false)
+  const [users, setUsers] = useState('1000')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { api.admin.demo().then((d) => setOn(!!d.enabled)).catch(() => setOn(false)) }, [])
+  if (!on) return null
+
+  async function run(fn, ok) {
+    setMsg('')
+    setBusy(true)
+    try {
+      await fn()
+      setMsg(ok)
+      onDone()
+    } catch (e) {
+      setMsg(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section className="card form demo-tools">
+      <h3>داده‌ی نمایشی</h3>
+      <p className="muted small">فقط در نسخه‌ی محلی. این داده‌ها روی سایت زنده و در گیت نیستند و با «پاک‌سازی» کامل حذف می‌شوند.</p>
+      <label>
+        <span>تعداد کاربر نمایشی</span>
+        <input className="input" type="number" min="0" max="20000" value={users} onChange={(e) => setUsers(e.target.value)} dir="ltr" />
+      </label>
+      <div className="admin-row-actions">
+        <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(() => api.admin.seedDemo(Number(users)), 'داده‌ی نمایشی اضافه شد.')}>درج داده‌ی نمایشی</button>
+        <button className="btn btn-ghost btn-sm" disabled={busy} onClick={() => window.confirm('همه‌ی داده‌ی نمایشی حذف شود؟') && run(() => api.admin.wipeDemo(), 'داده‌ی نمایشی پاک شد.')}>پاک‌سازی</button>
+      </div>
+      {msg && <p className="queue-msg">{msg}</p>}
+    </section>
+  )
+}
+
 function Overview({ go, tabs }) {
-  const [o] = useLoad(api.admin.overview, [])
+  const { user } = useAuth()
+  const [o, reload] = useLoad(api.admin.overview, [])
   const open = (tab) => tabs.some((t) => t.key === tab)
   if (!o) return <div className="card skeleton" />
   const tiles = [
@@ -74,14 +115,17 @@ function Overview({ go, tabs }) {
     ['عضو خبرنامه', o.subscribers],
   ]
   return (
-    <div className="admin-tiles">
+    <>
+      <div className="admin-tiles">
       {tiles.map(([label, n, tab, hot]) => (
         <button key={label} className={`card admin-tile ${hot ? 'hot' : ''}`} onClick={() => open(tab) && go(tab)} disabled={!open(tab)}>
           <span className="admin-tile-n">{faNum(n)}</span>
           <span className="muted">{label}</span>
         </button>
       ))}
-    </div>
+      </div>
+      {user?.isSuperAdmin && <DemoTools onDone={reload} />}
+    </>
   )
 }
 
