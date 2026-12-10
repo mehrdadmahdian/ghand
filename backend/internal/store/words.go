@@ -42,6 +42,7 @@ type TopAlt struct {
 type Word struct {
 	ID              int64        `json:"id"`
 	Term            string       `json:"term"`
+	TermEn          string       `json:"termEn"`
 	Context         string       `json:"context"`
 	Author          *Author      `json:"author"`
 	CreatedAt       time.Time    `json:"createdAt"`
@@ -104,7 +105,7 @@ type ListOpts struct {
 }
 
 const wordSelect = `
-SELECT w.id, w.term, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind, w.card_color, w.card_pattern, w.card_image_id, w.edited_at, nn.n > 0 AND nn.n > COALESCE(top.score, 0), nn.n,
+SELECT w.id, w.term, w.term_en, w.context, w.created_at, w.hidden_at IS NOT NULL, w.kind, w.card_color, w.card_pattern, w.card_image_id, w.edited_at, nn.n > 0 AND nn.n > COALESCE(top.score, 0), nn.n,
        u.username, u.display_name, u.avatar_url,
        (SELECT count(*) FROM suggestions s WHERE s.word_id = w.id) AS sugg_count,
        (SELECT count(*) FROM votes v JOIN suggestions s ON s.id = v.suggestion_id WHERE s.word_id = w.id) AS vote_count,
@@ -187,7 +188,7 @@ ORDER BY ` + order + ` LIMIT $3 OFFSET $4`
 		var un, dn, av, topText *string
 		var topScore *int
 		var tops, senseTops, cats []byte
-		if err := rows.Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &w.NoNeedVotes, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops, &senseTops, &cats); err != nil {
+		if err := rows.Scan(&w.ID, &w.Term, &w.TermEn, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &w.NoNeedVotes, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops, &senseTops, &cats); err != nil {
 			return nil, err
 		}
 		json.Unmarshal(tops, &w.Tops)
@@ -215,7 +216,7 @@ func (s *Store) GetWord(ctx context.Context, id, viewerID int64, includeHidden b
 	var un, dn, av, topText *string
 	var topScore *int
 	var tops, senseTops, cats []byte
-	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &w.NoNeedVotes, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops, &senseTops, &cats)
+	err := s.DB.QueryRow(ctx, wordSelect+` WHERE w.id = $1`, id).Scan(&w.ID, &w.Term, &w.TermEn, &w.Context, &w.CreatedAt, &w.Hidden, &w.Kind, &w.CardColor, &w.CardPattern, &w.CardImage, &w.EditedAt, &w.NoNeed, &w.NoNeedVotes, &un, &dn, &av, &w.SuggestionCount, &w.VoteCount, &topText, &topScore, &w.RecentVotes, &tops, &senseTops, &cats)
 	if err != nil {
 		return nil, notFound(err)
 	}
@@ -395,6 +396,12 @@ func (s *Store) VoteNoNeed(ctx context.Context, wordID, senseID, userID int64, o
 		LEFT JOIN LATERAL (SELECT count(*)::int AS n FROM no_need_votes x WHERE x.sense_id = ws.id) nn ON TRUE
 		WHERE ws.id=$1`, senseID).Scan(&votes, &leads)
 	return votes, leads, err
+}
+
+// SetTermEn sets the English form of a word. Callers check ownership first.
+func (s *Store) SetTermEn(ctx context.Context, id int64, en string) error {
+	_, err := s.DB.Exec(ctx, `UPDATE words SET term_en=$2 WHERE id=$1`, id, en)
+	return err
 }
 
 // OwnerEditWord lets the author change their word. The term and kind can only

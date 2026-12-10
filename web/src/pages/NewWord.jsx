@@ -7,6 +7,7 @@ export default function NewWord() {
   const { user } = useAuth()
   const nav = useNavigate()
   const [term, setTerm] = useState('')
+  const [termEn, setTermEn] = useState('')
   // No kind choice here: the proposer may not know whether a Persian
   // equivalent exists. The word starts as a plain one; staff or the author
   // can mark it «هیچ معادلی ندارد» later.
@@ -49,7 +50,7 @@ export default function NewWord() {
     try {
       // Only the word and one suggestion. The example sentence and the card look
       // can be added later on the word page.
-      const res = await api.createWord({ term, kind, context: '', cardColor: '', cardPattern: '', suggestions: [suggestion] })
+      const res = await api.createWord({ term, termEn: termEn.trim(), kind, context: '', cardColor: '', cardPattern: '', suggestions: [suggestion] })
       if (res.review) setHeld(res)
       else nav(`/w/${res.id}`)
     } catch (e) {
@@ -87,6 +88,10 @@ export default function NewWord() {
         <label className="field">
           <span>واژه</span>
           <input className="input input-xl" value={term} onChange={(e) => setTerm(e.target.value)} placeholder="نمونه: کامنت" maxLength={60} required autoFocus />
+        </label>
+        <label className="field">
+          <span>شکل انگلیسی (اختیاری)</span>
+          <input className="input" dir="ltr" value={termEn} onChange={(e) => setTermEn(e.target.value)} placeholder="e.g. comment" maxLength={60} />
         </label>
         {similar.length > 0 && (
           <div className="similar-words">
