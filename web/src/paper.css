@@ -189,3 +189,32 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
 }
 .pw-toggle:hover { text-decoration: underline; }
 .pw-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* ─────────────────────────────────────────────────────────────
+   Tile layout: the site ground is a quiet four-tile grid (as in the
+   logo), cards read as tiles with a square corner block, and the
+   primary button is a flat ink tile. Decoration only; no layout moves.
+   ───────────────────────────────────────────────────────────── */
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(45deg, rgba(28, 26, 22, 0.035) 25%, transparent 25%, transparent 75%, rgba(28, 26, 22, 0.035) 75%),
+    linear-gradient(45deg, rgba(28, 26, 22, 0.035) 25%, transparent 25%, transparent 75%, rgba(28, 26, 22, 0.035) 75%);
+  background-size: 96px 96px;
+  background-position: 0 0, 48px 48px;
+}
+.card, .tiles > * { position: relative; }
+.card::before, .tiles > *::before {
+  content: ''; position: absolute; top: -1px; right: -1px; width: 12px; height: 12px;
+  background: var(--accent); border-radius: 0 var(--radius) 0 0; pointer-events: none;
+}
+.btn-primary, .btn-light { border-radius: 0; }
+.btn-primary:hover:not(:disabled), .btn-light:hover { transform: translate(-2px, -2px); box-shadow: 3px 3px 0 var(--accent); }
+.hm-head { position: relative; }
+.hm-head::after {
+  content: ''; position: absolute; top: 0; left: 0; width: 56px; height: 56px; pointer-events: none;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 0 / 28px 28px no-repeat,
+    linear-gradient(var(--accent), var(--accent)) 28px 28px / 28px 28px no-repeat;
+  opacity: .9;
+}
