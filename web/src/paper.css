@@ -125,8 +125,8 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
 }
 .logo-mark::after {
   content: 'س'; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; transform: translate(-50%, -50%);
-  display: grid; place-items: center; background: var(--ink); color: #fff; font-weight: 900; font-size: 19px; line-height: 1;
-  padding-top: 3px; box-sizing: border-box; box-shadow: 0 0 0 2px #fff;
+  display: grid; place-items: center; background: #fff; color: var(--ink); font-weight: 900; font-size: 19px; line-height: 1;
+  padding-top: 3px; box-sizing: border-box;
 }
 .logo-word { font-weight: 900; font-size: 1.2rem; letter-spacing: 0; color: var(--ink); }
 .stats { border-top: 1px solid var(--rule); padding-top: 18px; }
