@@ -181,9 +181,9 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
 
 /* Password field with show/hide toggle */
 .pw-field { position: relative; width: 100%; }
-.pw-field .input { padding-inline-end: 76px; }
+.pw-field .input { padding-right: 76px; }
 .pw-toggle {
-  position: absolute; top: 50%; inset-inline-end: 6px; transform: translateY(-50%);
+  position: absolute; top: 50%; left: auto; right: 6px; transform: translateY(-50%);
   background: transparent; border: 0; box-shadow: none; padding: 6px 10px;
   font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--ink); cursor: pointer;
 }
