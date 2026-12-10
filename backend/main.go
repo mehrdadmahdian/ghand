@@ -55,7 +55,7 @@ func main() {
 	cfg.Mailer = &server.Mailer{
 		Host: os.Getenv("SMTP_HOST"), Port: env("SMTP_PORT", "587"),
 		User: os.Getenv("SMTP_USER"), Pass: os.Getenv("SMTP_PASS"),
-		From: env("MAIL_FROM", "قند پارسی <no-reply@localhost>"),
+		From: env("MAIL_FROM", "سخنچه <no-reply@localhost>"),
 	}
 	if !cfg.Mailer.Enabled() {
 		slog.Warn("SMTP_HOST not set: emails are logged, not sent")

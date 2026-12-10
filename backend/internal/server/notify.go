@@ -243,7 +243,7 @@ func (s *Server) sendNotifyMail(ctx context.Context) {
 				fmt.Fprintf(&body, "  %s/w/%d\n", s.cfg.AppOrigin, *n.WordID)
 			}
 		}
-		fmt.Fprintf(&body, "\nاین نامه‌ها را از تنظیمات حسابت کم یا خاموش کن:\n%s/settings\n\nقند پارسی\n", s.cfg.AppOrigin)
+		fmt.Fprintf(&body, "\nاین نامه‌ها را از تنظیمات حسابت کم یا خاموش کن:\n%s/settings\n\nسخنچه\n", s.cfg.AppOrigin)
 		subject := "خبرهای تازه از واژه‌هایی که دنبال می‌کنی"
 		if err := s.cfg.Mailer.Send(b.Email, subject, body.String(), nil); err != nil {
 			slog.Error("send notification email", "err", err)

@@ -13,7 +13,7 @@ function PageHero({ eyebrow, title, children }) {
 export function About() {
   return (
     <div className="prose-page">
-      <PageHero eyebrow="درباره" title="قند پارسی چیست؟">
+      <PageHero eyebrow="درباره" title="سخنچه چیست؟">
         جایی برای پیدا کردن و ساختن معادل فارسی واژه‌های فرنگی رایج، با پیشنهاد و رأی کاربران.
       </PageHero>
 
@@ -25,7 +25,7 @@ export function About() {
         </p>
         <p>
           فرهنگستان کار خودش را می‌کند، اما واژه‌ای که خود مردم انتخاب کنند راحت‌تر جا می‌افتد.
-          قند پارسی ابزاری ساده برای همین انتخاب جمعی است.
+          سخنچه ابزاری ساده برای همین انتخاب جمعی است.
         </p>
 
         <h2>اصول</h2>

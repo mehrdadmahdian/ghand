@@ -1,5 +1,5 @@
 // Package cardbg holds the built-in share-card pictures (made with ChatGPT for
-// قند پارسی). They are embedded in the api binary so a fresh or wiped database
+// سخنچه). They are embedded in the api binary so a fresh or wiped database
 // still gets a full picture library: on start the server adds them once.
 package cardbg
 

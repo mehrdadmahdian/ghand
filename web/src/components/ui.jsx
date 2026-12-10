@@ -7,11 +7,11 @@ import { useAuth } from '../auth'
 import { setPendingVote } from '../pending'
 
 export function Logo({ mark = true }) {
-  // A plain tile with «ق», and the name set in the site's type.
+  // A plain ink box with «س», then the name set in the site's type.
   return (
     <span className="logo">
-      {mark && <span className="logo-mark" aria-hidden>ق</span>}
-      <span className="logo-word">قند پارسی</span>
+      {mark && <span className="logo-mark" aria-hidden>س</span>}
+      <span className="logo-word">سخنچه</span>
     </span>
   )
 }

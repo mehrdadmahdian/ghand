@@ -427,7 +427,7 @@ export default function WordPage() {
             <span title="دنبال‌کننده"><Icon d={Ico.bell} />{faNum(word.followers || 0)}</span>
             <Link to={`/w/${word.id}/talk`} title="گفت‌وگو" className="wp-meta-link"><Icon d={Ico.talk} />{faNum(word.commentCount || 0)}</Link>
             <span className="wp-meta-by">
-              {word.author ? <AuthorChip author={word.author} /> : 'قند پارسی'} · {timeAgo(word.createdAt)}{word.editedAt && ' · ویرایش‌شده'}
+              {word.author ? <AuthorChip author={word.author} /> : 'سخنچه'} · {timeAgo(word.createdAt)}{word.editedAt && ' · ویرایش‌شده'}
             </span>
           </p>
           <div className="wp-actions">

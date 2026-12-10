@@ -351,7 +351,7 @@ function WordRow({ w, act }) {
           {w.hidden && <span className="chip chip-hidden">پنهان</span>}
         </div>
         <p className="muted small">
-          {w.author ? w.author.displayName : 'قند پارسی'} · {timeAgo(w.createdAt)} · {faNum(w.suggestionCount)} پیشنهاد · {faNum(w.voteCount)} رأی
+          {w.author ? w.author.displayName : 'سخنچه'} · {timeAgo(w.createdAt)} · {faNum(w.suggestionCount)} پیشنهاد · {faNum(w.voteCount)} رأی
         </p>
       </div>
       <div className="admin-row-actions">

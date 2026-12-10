@@ -27,8 +27,8 @@ func (s *Server) sendVerification(ctx context.Context, u *store.User) {
 	body := "سلام " + u.DisplayName + "،\n\n" +
 		"برای تأیید ایمیلت روی این پیوند بزن (تا ۴۸ ساعت معتبر است):\n\n" +
 		s.cfg.AppOrigin + "/verify?token=" + tok + "\n\n" +
-		"اگر تو ثبت‌نام نکردی، این ایمیل رو نادیده بگیر.\n\n— قند پارسی\n"
-	if err := s.cfg.Mailer.Send(u.Email, "تأیید ایمیل قند پارسی", body, nil); err != nil {
+		"اگر تو ثبت‌نام نکردی، این ایمیل رو نادیده بگیر.\n\n— سخنچه\n"
+	if err := s.cfg.Mailer.Send(u.Email, "تأیید ایمیل سخنچه", body, nil); err != nil {
 		slog.Error("verify mail", "err", err)
 	}
 }
@@ -43,8 +43,8 @@ func (s *Server) sendReset(ctx context.Context, u *store.User) {
 	body := "سلام " + u.DisplayName + "،\n\n" +
 		"برای ساختن گذرواژه‌ی تازه روی این پیوند بزن (یک ساعت معتبر است):\n\n" +
 		s.cfg.AppOrigin + "/reset?token=" + tok + "\n\n" +
-		"اگر تو این درخواست را نداده‌ای، این ایمیل رو نادیده بگیر؛ گذرواژه‌ات عوض نمی‌شود.\n\n— قند پارسی\n"
-	if err := s.cfg.Mailer.Send(u.Email, "بازیابی گذرواژه‌ی قند پارسی", body, nil); err != nil {
+		"اگر تو این درخواست را نداده‌ای، این ایمیل رو نادیده بگیر؛ گذرواژه‌ات عوض نمی‌شود.\n\n— سخنچه\n"
+	if err := s.cfg.Mailer.Send(u.Email, "بازیابی گذرواژه‌ی سخنچه", body, nil); err != nil {
 		slog.Error("reset mail", "err", err)
 	}
 }

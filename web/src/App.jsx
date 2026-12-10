@@ -56,7 +56,7 @@ function Header() {
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <Link to="/" className="brand" aria-label="قند پارسی">
+        <Link to="/" className="brand" aria-label="سخنچه">
           <Logo />
         </Link>
 

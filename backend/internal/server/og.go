@@ -14,7 +14,7 @@ var ogTmpl = template.Must(template.New("og").Parse(`<!doctype html>
 <title>{{.Title}}</title>
 <meta name="description" content="{{.Desc}}">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="قند پارسی">
+<meta property="og:site_name" content="سخنچه">
 <meta property="og:locale" content="fa_IR">
 <meta property="og:title" content="{{.Title}}">
 <meta property="og:description" content="{{.Desc}}">
@@ -42,7 +42,7 @@ func faDigits(n int) string {
 func (s *Server) handleOG(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(r)
 	data := map[string]string{
-		"Title":  "قند پارسی: معادل فارسی واژه‌های فرنگی",
+		"Title":  "سخنچه: معادل فارسی واژه‌های فرنگی",
 		"Desc":   "برای واژه‌های بیگانه‌ی روزمره جایگزین فارسی پیشنهاد بده و به بهترین‌ها رأی بده.",
 		"URL":    s.cfg.AppOrigin + "/",
 		"Image":  s.cfg.AppOrigin + "/img/og.jpg",

@@ -111,7 +111,10 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
 /* Logo: an ink block with «ق» next to the name */
 .logo { display: inline-flex; align-items: center; gap: 10px; transition: none; }
 .brand:hover .logo { transform: none; }
-.logo-mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; background: var(--ink); color: var(--paper); font-weight: 900; font-size: 1.15rem; line-height: 1; padding-top: 2px; }
+.logo-mark {
+  display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 0;
+  background: var(--ink); color: var(--paper); font-weight: 900; font-size: 1.25rem; line-height: 1; padding-top: 3px;
+}
 .logo-word { font-weight: 900; font-size: 1.2rem; letter-spacing: 0; color: var(--ink); }
 .stats { border-top: 1px solid var(--rule); padding-top: 18px; }
 .sugg { border-radius: 0; border: 0; border-bottom: 1px solid var(--rule); background: transparent; padding: 20px 0; }
@@ -186,3 +189,4 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
 }
 .pw-toggle:hover { text-decoration: underline; }
 .pw-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+

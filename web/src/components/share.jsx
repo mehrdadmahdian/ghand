@@ -458,7 +458,7 @@ export async function renderCard(canvas, { word, format, color, pattern, photo, 
   drawMark(ctx, right - logo, pad - 6, logo, bg.dark ? PAPER : INK, bg.dark ? bg.bg : PAPER)
   ctx.fillStyle = fg
   ctx.font = `800 ${wide ? 34 : 38}px ${FONT}`
-  ctx.fillText('قند پارسی', right - logo - 16, pad + logo * 0.62)
+  ctx.fillText('سخنچه', right - logo - 16, pad + logo * 0.62)
 
   ctx.fillStyle = fg
   ctx.fillRect(pad, pad + logo + 18, contentW, 3)
@@ -802,7 +802,7 @@ export function ShareSheet({ word: wordIn, pick, onClose, onStyleSaved }) {
               </div>
             ) : (
               <p className="muted small">
-                طرح پیش‌فرض را {word.author ? word.author.displayName : 'قند پارسی'} انتخاب کرده؛ برای تصویر خودت هر طور خواستی عوضش کن.
+                طرح پیش‌فرض را {word.author ? word.author.displayName : 'سخنچه'} انتخاب کرده؛ برای تصویر خودت هر طور خواستی عوضش کن.
               </p>
             )}
 
