@@ -7,10 +7,10 @@ import { useAuth } from '../auth'
 import { setPendingVote } from '../pending'
 
 export function Logo({ mark = true }) {
-  // Four tiles in the site colours, then the name set in the site's type.
+  // The tile mark from the chosen design, then the name set in the site's type.
   return (
     <span className="logo">
-      {mark && <span className="logo-mark" aria-hidden />}
+      {mark && <img className="logo-mark-img" src="/img/logo-mark.png" alt="" width="44" height="44" />}
       <span className="logo-word">سخنچه</span>
     </span>
   )

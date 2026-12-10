@@ -202,3 +202,6 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
 }
 .pw-toggle:hover { text-decoration: underline; }
 .pw-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Chosen tile mark (image) in the header. */
+.logo-mark-img { display: block; width: 44px; height: 44px; flex: none; }
