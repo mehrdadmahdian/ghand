@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
 import { Logo } from '../components/ui'
+import PasswordInput from '../components/PasswordInput'
 import { safeNext } from '../pending'
 import { emailProblem, nameProblem, passwordProblem } from '../validate'
 
@@ -70,7 +71,7 @@ export default function Login() {
             <input className="input" value={form.displayName} onChange={set('displayName')} placeholder="نام نمایشی" maxLength={40} required />
           )}
           <input className="input" type="email" dir="ltr" value={form.email} onChange={set('email')} placeholder="ایمیل" autoComplete="email" required />
-          <input className="input" type="password" dir="ltr" value={form.password} onChange={set('password')} placeholder="گذرواژه (دست‌کم ۸ نویسه)"
+          <PasswordInput value={form.password} onChange={set('password')} placeholder="گذرواژه (دست‌کم ۸ نویسه)"
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} maxLength={72} required />
           {err && <p className="form-error">{err}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy ? '…' : mode === 'login' ? 'ورود' : 'ساخت حساب'}</button>

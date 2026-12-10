@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
+import PasswordInput from '../components/PasswordInput'
 import { emailProblem, passwordProblem } from '../validate'
 
 // Confirms the address behind a link from the sign-up email.
@@ -118,7 +119,7 @@ export function ResetPassword() {
         <p className="form-error center-text">پیوند ناقص است. <Link to="/forgot">یک پیوند تازه بگیر</Link>.</p>
       ) : (
         <form onSubmit={submit} className="form" noValidate>
-          <input className="input" type="password" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)}
+          <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)}
             placeholder="گذرواژه‌ی تازه (دست‌کم ۸ نویسه)" autoComplete="new-password" minLength={8} maxLength={72} required />
           {err && <p className="form-error">{err} {err.includes('معتبر نیست') && <Link to="/forgot">پیوند تازه</Link>}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy ? '…' : 'ذخیره'}</button>
