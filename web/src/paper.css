@@ -195,14 +195,6 @@ a:not([class]) { color: var(--accent); border-bottom: 1px solid currentColor; }
    logo), cards read as tiles with a square corner block, and the
    primary button is a flat ink tile. Decoration only; no layout moves.
    ───────────────────────────────────────────────────────────── */
-body {
-  background-color: var(--paper);
-  background-image:
-    linear-gradient(45deg, rgba(28, 26, 22, 0.035) 25%, transparent 25%, transparent 75%, rgba(28, 26, 22, 0.035) 75%),
-    linear-gradient(45deg, rgba(28, 26, 22, 0.035) 25%, transparent 25%, transparent 75%, rgba(28, 26, 22, 0.035) 75%);
-  background-size: 96px 96px;
-  background-position: 0 0, 48px 48px;
-}
 .card, .tiles > * { position: relative; }
 .card::before, .tiles > *::before {
   content: ''; position: absolute; top: -1px; right: -1px; width: 12px; height: 12px;
@@ -251,3 +243,28 @@ body {
 }
 .input:focus { border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px var(--accent); }
 .avatar { border-radius: 0; box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--ink); }
+
+/* ─────────────────────────────────────────────────────────────
+   Interlaced tile field: tiles are coloured separately, set in a
+   staggered, interlocking grid. At rest they sit flat together and
+   read as a tiled wall from a distance; on hover or focus a tile lifts
+   out of the field so it stands apart. Plain background.
+   ───────────────────────────────────────────────────────────── */
+.tiles { gap: 14px; }
+.tiles > * {
+  background: var(--tile, var(--surface-solid));
+  border: 0;
+  box-shadow: inset 0 0 0 3px var(--tile, var(--surface-solid)), inset 0 0 0 4px rgba(28, 26, 22, 0.14);
+  transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s ease;
+}
+.tiles > *:nth-child(4n+1) { --tile: #dfe6f3; }
+.tiles > *:nth-child(4n+2) { --tile: #f3e0d9; }
+.tiles > *:nth-child(4n+3) { --tile: #f1ebdc; }
+.tiles > *:nth-child(4n+4) { --tile: #e4ece4; }
+.tiles > *:nth-child(even) { margin-top: 18px; }
+.tiles > *:hover, .tiles > *:focus-within {
+  transform: translateY(-8px);
+  box-shadow: 0 14px 22px -12px rgba(28, 26, 22, 0.35), inset 0 0 0 3px var(--tile), inset 0 0 0 4px var(--ink);
+  z-index: 1;
+}
+.tiles > *::before { top: -6px; right: -6px; width: 12px; height: 12px; }
