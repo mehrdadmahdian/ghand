@@ -118,6 +118,7 @@ func (s *Server) handleOwnerEditWord(w http.ResponseWriter, r *http.Request) {
 		Term    string `json:"term"`
 		Context string `json:"context"`
 		Kind    string `json:"kind"`
+		TermEn  string `json:"termEn"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -127,8 +128,15 @@ func (s *Server) handleOwnerEditWord(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
+	termEn, ok := cleanTermEn(req.TermEn)
+	if !ok {
+		writeErr(w, 400, "شکل انگلیسی حداکثر ۶۰ نویسه‌ی لاتین است")
+		return
+	}
 	err = s.st.OwnerEditWord(r.Context(), id, currentUser(r).ID, in.Term, in.Context, in.Kind)
 	if err == nil {
+		// The English form is a label, so the author may change it at any time.
+		err = s.st.SetTermEn(r.Context(), id, termEn)
 		s.audit(r, "owner.word_edit", "word", id, in.Term)
 	}
 	s.ownerEditErr(w, err, "این واژه رأی گرفته؛ خود واژه و نوعش دیگر عوض نمی‌شود، ولی جمله‌ی نمونه را می‌توانی عوض کنی")

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api, can, faNum, KINDS, linkSite, NOTE_KINDS, REPORT_REASONS, timeAgo } from '../api'
 import { useAuth } from '../auth'
-import { AuthorChip, Modal, UpButton, VoteButton } from '../components/ui'
+import { AuthorChip, Modal, termSize, UpButton, VoteButton } from '../components/ui'
 import { AdultGate, AdultHiddenLine } from '../components/adult'
 import { ShareSheet } from '../components/share'
 import { takePendingVote } from '../pending'
@@ -249,6 +249,7 @@ export default function WordPage() {
     e.preventDefault()
     try {
       const body = { term: editWord.term, kind: editWord.kind, context: editWord.context }
+      if (!modWords) body.termEn = editWord.termEn ?? ''
       await (modWords ? api.admin.editWord(word.id, body) : api.editWord(word.id, body))
       setEditWord(null)
       load()
@@ -342,6 +343,13 @@ export default function WordPage() {
                 <input className="input" value={editWord.term} maxLength={60} required disabled={wordLocked}
                   onChange={(e) => setEditWord({ ...editWord, term: e.target.value })} />
               </label>
+              {!modWords && (
+                <label className="field">
+                  <span>شکل انگلیسی (اختیاری)</span>
+                  <input className="input" dir="ltr" value={editWord.termEn ?? ''} maxLength={60} placeholder="e.g. comment"
+                    onChange={(e) => setEditWord({ ...editWord, termEn: e.target.value })} />
+                </label>
+              )}
               <label className="field">
                 <span>نوع</span>
                 <select className="input" value={editWord.kind} disabled={wordLocked} onChange={(e) => setEditWord({ ...editWord, kind: e.target.value })}>
@@ -361,7 +369,8 @@ export default function WordPage() {
             </form>
           ) : (
             <>
-              <h1 className="wp-term">{word.term}</h1>
+              <h1 className={`wp-term ${termSize(word.term)}`}>{word.term}</h1>
+              {word.termEn && <p className="wp-term-en" dir="ltr">{word.termEn}</p>}
               {multi && (
                 <div className="sense-tabs" role="tablist" aria-label="معنی‌ها">
                   {senses.map((x) => (
@@ -434,7 +443,7 @@ export default function WordPage() {
             {user && (
               <More>
                 {(ownWord || modWords) && !editWord && (
-                  <button onClick={() => setEditWord({ term: word.term, kind: word.kind, context: word.context || '' })}>ویرایش واژه</button>
+                  <button onClick={() => setEditWord({ term: word.term, termEn: word.termEn || '', kind: word.kind, context: word.context || '' })}>ویرایش واژه</button>
                 )}
                 {(ownWord || modWords) && word.senses && (
                   <button onClick={() => { setEditWord(null); setSenseForm({ label: '', context: '', mainLabel: '', askMain: !multi && !senses[0].label }) }}>افزودن معنای دیگر</button>

@@ -142,6 +142,7 @@ type createWordReq struct {
 	CardColor   string   `json:"cardColor"`
 	CardPattern string   `json:"cardPattern"`
 	Term        string   `json:"term"`
+	TermEn      string   `json:"termEn"`
 	Kind        string   `json:"kind"`
 	Context     string   `json:"context"`
 	Suggestions []string `json:"suggestions"`
@@ -154,6 +155,11 @@ func (s *Server) handleCreateWord(w http.ResponseWriter, r *http.Request) {
 	}
 	term := cleanText(req.Term)
 	ctxText := cleanParagraph(req.Context)
+	termEn, ok := cleanTermEn(req.TermEn)
+	if !ok {
+		writeErr(w, 400, "شکل انگلیسی حداکثر ۶۰ نویسه‌ی لاتین است")
+		return
+	}
 	if n := runeLen(term); n < 1 || n > 60 {
 		writeErr(w, 400, "واژه باید بین ۱ تا ۶۰ نویسه باشد")
 		return
@@ -205,6 +211,12 @@ func (s *Server) handleCreateWord(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.internal(w, err)
 		return
+	}
+	if termEn != "" {
+		if err := s.st.SetTermEn(r.Context(), id, termEn); err != nil {
+			s.internal(w, err)
+			return
+		}
 	}
 	writeJSON(w, 201, map[string]int64{"id": id})
 }
@@ -416,4 +428,20 @@ func (s *Server) handleNoNeed(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, 200, map[string]any{"up": votes, "myVote": req.Value, "noNeed": leads})
+}
+
+// cleanTermEn tidies the optional English form: plain Latin letters, digits,
+// spaces and the usual punctuation, at most 60 characters. ok is false when it
+// is too long or contains anything else.
+func cleanTermEn(v string) (string, bool) {
+	v = cleanText(v)
+	if runeLen(v) > 60 {
+		return "", false
+	}
+	for _, r := range v {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune(" -'.&/", r)) {
+			return "", false
+		}
+	}
+	return v, true
 }
