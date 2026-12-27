@@ -127,8 +127,8 @@ input, textarea { font: inherit; color: inherit; }
 .btn-primary:hover:not(:disabled) { box-shadow: 0 10px 28px -10px var(--saffron-deep); background: color-mix(in srgb, var(--ink) 88%, var(--saffron)); }
 .btn-ghost { background: var(--surface); border: 1px solid var(--line-2); }
 .btn-ghost:hover { background: var(--surface-solid); }
-.btn-google { width: 100%; background: var(--surface-solid); border: 1px solid var(--line-2); }
-.btn-google:hover { box-shadow: var(--shadow); }
+.btn-google { width: 100%; height: 52px; font-size: 1.02rem; }
+.btn-google svg { background: #fff; border-radius: 50%; padding: 2px; flex: none; }
 .link { color: var(--saffron-deep); font-weight: 700; }
 
 .input {
